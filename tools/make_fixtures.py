@@ -25,10 +25,6 @@ def main():
         "warnings": [], "ci_execution": {}}
     for name in ("fleet-check-status.json.example", "fleet-check-status.json.tmp.example"):
         write_json(Path(args.out) / name, report)
-    description = "Use to summarize synthetic report records and return a concise evidence table."
-    write_json(Path(args.out) / "worklist.json.example", [{
-        "path": "<absolute-path-to-synthetic-skill>/SKILL.md", "name": "acme-report",
-        "cap": 60, "old": description, "old_len": len(description), "new": ""}])
 
 
 if __name__ == "__main__":

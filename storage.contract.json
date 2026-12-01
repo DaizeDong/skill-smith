@@ -138,34 +138,6 @@
       "rebuild_or_restore": "Rerun the authorized fleet report after resolving the failure."
     },
     {
-      "artifact_id": "worklist",
-      "path_pattern": "data/worklist.json",
-      "purpose": "Unfinished description changes",
-      "schema": "trim_descriptions.py worklist rows",
-      "producer": "skills/skill-smith/scripts/trim_descriptions.py",
-      "consumer_or_final_deliverable": "trim_descriptions.py apply",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep unresolved entries; remove completed and superseded entries"
-      },
-      "rebuild_or_restore": "Rerun the description scan; preserve only useful unapplied choices",
-      "max_bytes": 1048576
-    },
-    {
-      "artifact_id": "description-rollback",
-      "path_pattern": "data/description-backups/**",
-      "purpose": "Useful rollback descriptions for current edits",
-      "schema": "trim_descriptions.py backup format",
-      "producer": "skills/skill-smith/scripts/trim_descriptions.py",
-      "consumer_or_final_deliverable": "Rollback of a still-relevant description change",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep only rollback inputs still needed for the current accepted descriptions"
-      },
-      "rebuild_or_restore": "Restore selected prior descriptions from source Git history",
-      "max_bytes": 4194304
-    },
-    {
       "artifact_id": "current-research",
       "path_pattern": "data/research/**",
       "purpose": "Research brief and sources needed by current work",

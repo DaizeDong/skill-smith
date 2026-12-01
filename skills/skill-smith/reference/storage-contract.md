@@ -62,11 +62,10 @@ outside the declared data roots.
 `fleet_guards.runtime.companion_resolver` selects the first existing supported DATA candidate in this order:
 `SKILL_SMITH_DATA_DIR`, `SKILL_SMITH_CONFIG`, then a proven sibling
 companion. There is no home-directory candidate. Companion-root candidates try `data/` first.
-Writers use the declared layout: `data/fleet-check-status.json`, `data/worklist.json`
-and `data/description-backups/`. Clear an inherited DATA_DIR override when switching CONFIG.
+The report writer uses the declared layout: `data/fleet-check-status.json`. Clear an inherited DATA_DIR override when switching CONFIG.
 Each writer checks its destination once, before writing: it must sit inside a versioned companion
 (the nearest Git worktree above it) and outside the tool repository, with no links or hardlinks.
-This applies to explicit `--status-json`, `--out` and `--backup-dir` destinations too. There is no
+This applies to an explicit `--status-json` destination too. There is no
 in-repo fallback; an unresolved companion fails.
 
 PRIVATE publication of the companion is enforced by commit-time hooks, not at write time; see
@@ -80,8 +79,6 @@ resolver. It does not inspect the fleet, create files or prove write readiness.
 `Get-FleetVerdict` (with `-NotOlderThan` set to the producing run's start) and
 `Format-FleetVerdictBlock` to put the verdict in another task's digest without touching its exit code.
 `fleet_check.py --no-status` is console-only and needs no report destination.
-`trim_descriptions.py --scan` creates a private review worklist without changing descriptions;
-apply requires reviewed authorization and PyYAML frontmatter validation.
 
 [config.contract.json](../../../config.contract.json) declares Smith as runtime-storage-only:
 `check_config_conformance.py` validates E8, with E1-E7 not applicable. Profile Sync and operators initialize the four external
@@ -177,9 +174,8 @@ the target source. There is no target/shared fallback. A companion inside the so
 fails. Inventory reports links without descending into them. PRIVATE publication is
 enforced by the repository's commit-time `.githooks` shims, not by this CLI.
 
-Smith's report JSON (`fleet-status`), its atomic staging file (`fleet-status-staging`), trim
-worklists (`worklist`) and rollback leaves (`description-rollback`) are declared in the source
-contract. `storage_contract.py check` reports anything written outside these declarations.
+Smith's report JSON (`fleet-status`) and its atomic staging file (`fleet-status-staging`) are
+declared in the source contract. `storage_contract.py check` reports anything written outside these declarations.
 
 `plan` prints JSON to stdout without saving a file. Persist a selection or successful
 plan only under the declared `data/retirement-plans/` and respect the shared storage

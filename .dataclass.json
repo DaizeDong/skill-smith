@@ -1,11 +1,9 @@
 {
   "_comment": "TOOL is code and docs; FIXTURE is synthetic output of tools/make_fixtures.py; DATA is real-run output, only in the PRIVATE companion with no in-repo fallback.",
-  "_audited": "2026-12-01: fleet status, the trim worklist and backups, research, maintenance and retirement plans are DATA written only to the PRIVATE skill-smith-config companion through the shared resolver; the public examples come from tools/make_fixtures.py.",
+  "_audited": "2026-12-01: fleet status, research, maintenance and retirement plans are DATA written only to the PRIVATE skill-smith-config companion through the shared resolver; the public examples come from tools/make_fixtures.py.",
   "data": [
     "fleet-check-status.json",
     "fleet-check-status.json.tmp",
-    "worklist.json",
-    "description-backups/",
     "research/",
     "maintenance/",
     "retirement-plans/"
@@ -13,8 +11,7 @@
   "data_sealed": [],
   "fixture": [
     "fleet-check-status.json.example",
-    "fleet-check-status.json.tmp.example",
-    "worklist.json.example"
+    "fleet-check-status.json.tmp.example"
   ],
   "_data_home": "Verified PRIVATE skill-smith-config companion via SKILL_SMITH_CONFIG or SKILL_SMITH_DATA_DIR; no in-repo fallback.",
   "_package_audit": "The skill_smith package reads caller-supplied sources and returns values; it has no default output or cache."
