@@ -26,14 +26,14 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_conformance import _PLACEHOLDER  # noqa: E402  placeholder detection has one home
+
 SEMVER = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PLUGIN = ".claude-plugin/plugin.json"
 CHANGELOG = "CHANGELOG.md"
 RE_RELEASED = re.compile(r"^##\s*\[(" + SEMVER + r")\]", re.M)
 RE_UNRELEASED = re.compile(r"^##\s*\[?Unreleased\]?[^\n]*\n", re.M | re.I)
-RE_PLACEHOLDER = re.compile(
-    r"^\s*(?:[-*+]\s+)?(?:TODO|TBD|FIXME)\b|<\s*(?:fill|insert)[^>]*>|\{\{[^}\n]+\}\}|"
-    r"\bREPLACE_ME\b|待填写|待补充", re.I | re.M)
 
 
 def read(path):
@@ -58,7 +58,7 @@ def next_version(cur, part):
 
 
 def substantive(notes):
-    if RE_PLACEHOLDER.search(notes):
+    if any(_PLACEHOLDER.search(line) for line in notes.splitlines()):
         return False
     lines = [l for l in notes.splitlines() if l.strip() and not l.lstrip().startswith("#")]
     return any(len(re.sub(r"\W", "", l)) >= 12 for l in lines)
