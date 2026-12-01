@@ -46,16 +46,16 @@ values; changing the selected root must change the resources actually used.
 
 ## Configuration lifecycle
 
-Use inspected, generated synthetic fixtures for acceptance:
+Acceptance is one real use with filled configs:
 
-1. Initialize independent A and B companion roots and retain the template hashes.
-2. Run the doctor while required values are blank; retain its precise NOT READY result.
-3. Fill required fields and resources using the synthetic fixture generator. Preserve the setup
-   recipe; do not copy the operator's current configuration into public tests.
-4. Point the primary environment variable to A, then B. Each doctor must resolve and validate the
-   selected root. An inherited product-specific override must not accidentally select another root.
-5. Exercise the relevant skill function on both roots and retain distinct expected outputs. For
-   example, two synthetic documentation roots should produce their own source-specific answers.
+1. Initialize a companion root and run the doctor while required values are blank; it must report
+   NOT READY and name the missing fields.
+2. Fill the required fields and resources, then run the doctor again; it must select that root and
+   report READY.
+3. Use the skill once for real against that root and check the result. When switching matters,
+   initialize a second root, point the primary environment variable at it, and confirm the doctor
+   and the skill follow the selected root; an inherited product-specific override must not select
+   another root.
 
 Never change an honest doctor to pass a blank field merely to satisfy a generic gate. If a selected
 live capability needs credentials or a service that is unavailable, keep that capability unverified.
@@ -100,9 +100,8 @@ python scripts/check_config_conformance.py TOOL_REPO --run-synthetic --config-a 
 Native initializers that require versioned storage also receive `--template-a` and
 `--template-b`, naming two prepared ordinary Git repositories with committed empty histories and
 no working files. All four directories, including the configured A/B roots, must be distinct,
-nonoverlapping children of `--synthetic-root` and separate from the source. Generate these
-repositories with the reviewed test fixture recipe; the checker does not initialize Git. Inherited
-global Git configuration stays disabled.
+nonoverlapping children of `--synthetic-root` and separate from the source. The checker does
+not initialize Git, and inherited global Git configuration stays disabled.
 
 The default and `--no-run` execute no initializer or doctor. Static E1/E2/E6/E7/E8 results check
 declarations, referenced files and representative ignore behavior, not semantic completeness or
@@ -111,7 +110,7 @@ required configuration is tested; E4/E5 remain NOT_RUN. Any failure exits 1; app
 requirements exit 2. All applicable measured checks passing exits 0 without asserting live readiness.
 
 `--run-synthetic` is explicit authorization to execute previously inspected fixture-safe entrypoints.
-Review the native scripts and fixture recipe first. This is not an OS sandbox: scripts must confine
+Review the native scripts first. This is not an OS sandbox: scripts must confine
 their work to generated fixtures, and must not invoke live models, services, credentials or producers.
 The runner clears inherited credentials, selection aliases and user config, uses a temporary or
 explicit generated home, and bounds template snapshots to 1024 files and 8 MiB. Each subprocess
@@ -132,8 +131,8 @@ absolute `resolved_root`, `config_root` or `config_dir`; redundant identical ali
 while conflicting states or roots are
 rejected. Existing text output may use one `RESOLVED: PATH` or `resolved via SOURCE -> PATH` line,
 plus explicit `READY:` or `NOT READY:`. Exit zero or schema-valid output alone cannot prove readiness.
-The blank-template probe is not exhaustive field or capability coverage; retain the native domain
-validator tests and functional A/B journey evidence separately. Timeouts and inspection errors
+The blank-template probe is not exhaustive field or capability coverage; the real use above is
+the acceptance. Timeouts and inspection errors
 retain complete rows and cannot become an applicability exemption.
 
 ## Scheduled tasks
