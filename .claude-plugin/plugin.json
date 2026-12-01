@@ -1,6 +1,6 @@
 {
   "name": "skill-smith",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Create new Claude Code skills, alone or in batches, and keep skill repositories minimal: research first, a requirement-driven scaffold, one real use as acceptance.",
   "author": {
     "name": "DaizeDong"

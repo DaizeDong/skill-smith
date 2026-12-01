@@ -2,107 +2,26 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-01
 
-- Provenance: skill repositories built with skill-smith carry a "Built with skill-smith" badge, an
-  Acknowledgements and Citation section (致谢与引用 in README_CN) and a `CITATION.cff` with a
-  skill-smith reference, while keeping their own LICENSE. The scaffold emits the mark,
-  `scripts/apply_provenance.py <repo>` adds whichever part is missing and refuses repositories whose
-  origin owner is not DaizeDong, and conformance reports a missing mark as WARN. skill-smith itself
-  gains `CITATION.cff` and a How to Cite section; `bump_version.py` keeps `CITATION.cff` aligned.
-- Companion repositories: `reference/companion-repo.md` fixes the companion README (English, short,
-  generated layout table, sync and privacy notes), the GitHub description and the layout rule, and
-  `scripts/companion_readme.py <main> <companion>` writes the README from the main repository's
-  storage contract, writes the baseline `.gitignore` when none exists and lists undeclared entries.
-- `scripts/fleet-verdict.ps1` ships with the skill: the PowerShell reader of the fleet status
-  artifact (`Get-FleetVerdict`, `Format-FleetVerdictBlock`) that digests such as a task-health
-  monitor or a nightly backup dot-source. It finds `fleet_check.py` beside itself.
-- `reference/repo-layout.md` is the home of the public repository layout: file set, `plugin.json`
-  fields, README skeleton and badges, topics, version display, dash rules and the one-fact-one-layer
-  table, linked from `reference/documentation.md`.
-- The daily fleet check ships with the skill: `automation/tasks.json` declares
-  `SkillSmithFleetCheck` (21:30) for background-task-core `install-skill`, and the storage
-  contract declares the companion override `automation/tasks.local.json`. The config standard
-  documents the same pattern for new skills. Contract entries for removed scratch paths are gone.
-- `fleet_check` drops the `databoundary` check and its live GitHub visibility oracle and
-  `--visibility` flag; PRIVATE publication is enforced only at commit time by the `.githooks`
-  shims. The scaffold and docs no longer accept a `<SKILL>_CONFIG_DIR` alias, and the storage
-  CLI calls the fleet-guards storage contract directly instead of re-exporting it.
-- Gates run from local checkouts. The `guards` and `style` submodules and the `pii-guard`,
-  `dash-guard`, `doc-contract`, `load-budget` and `fleet-sync` workflows are removed; the
-  `.githooks` shims run the fleet-guards and fleet-style checkouts named by `git config
-  fleet.guards` and `fleet.style` and block when either is unset. The scaffolder now emits
-  those shims with no submodules or gate workflows, and generated config commands, the storage
-  CLI and `fleet_check` resolve companions through `fleet_guards.runtime`. Conformance checks
-  the shims, `core.hooksPath` and the kit checkouts instead of `guards/` files. `fleet_check`
-  drops the remote guard-workflow check and the removed `prove_private_companion` call; its
-  DATA-boundary row now reads the companion's origin visibility. `tools/make_fixtures.py` keeps
-  only the public example generator.
-- Delete the test suite, pytest config and dev requirements; CI no longer runs tests.
-- Delete the `storage-contract` CI workflow; run `storage_contract.py validate --repo .`
-  locally when needed. `canonical_hash` now comes from the fleet-guards storage contract
-  instead of a local copy.
-- Stop passing `mcp_isolation=True` for `read_only` requirements: llmcall removed the
-  option. read_only still runs judge mode on sandboxed Codex rungs and remains not a
-  permission guarantee.
-- Let reviewed synthetic G8 runs use prepared Git companions while checking deterministic
-  templates and readiness.
-- Remove the runtime PRIVATE proof from every writer. Report, worklist and backup writers check
-  their destination once (inside a versioned companion, outside the tool repository) instead of
-  running the Guards proof and `authorize_artifact_write` before and again around each write;
-  retirement resolves the companion without proving it and no longer freezes Git configuration
-  files. `--synthetic-home` and its visibility receipts are gone. PRIVATE publication stays
-  enforced by commit-time hooks; the fleet DATA-boundary audit still checks visibility.
-
-### Fixed
-- Reject oversized Windows retirement plans before approval: at most 10,000 file
-  and directory snapshot rows and a 16 MiB native request, including control-file
-  snapshots. Accept a bounded `--paths-file` JSON array as an alternative to
-  repeated `--path`, capped at 1 MiB and 10,000 entries with duplicate and overlap
-  rejection. Each concrete plan still needs separate review and exact SHA256
-  approval; selection files confer no deletion permission. Run the dedicated
-  storage and retirement-batch regressions on both Linux and Windows.
-- Keep catalog skill-root walks out of version-control and tool-cache directories (`.git`,
-  `node_modules`, `__pycache__`, `.venv` and similar), so a skill that is the root of its own
-  repository no longer has its object store probed entry by entry. One discovery pass observes
-  each physical entry once: the same target mounted under several skill roots shares the
-  filesystem observation while every mount keeps its own path, record and containment verdict.
-- Batch reviewed retirement without starting a shell for every selected file.
-  Keep exact plan approval, private storage proof and per-file boundary and content
-  checks, and report partial completion on failure. Current transaction plans use
-  a bounded transient family instead of expanding retained maintenance reports.
-  Split maintenance storage into 3 MiB top-level core and 21 MiB nested history;
-  nested historical paths reject new writes.
-  Define recovery-index v1 and retain the complete gzip-compressed mapping required
-  to restore deduplicated files within the existing core budget. Bind its receipt to
-  compressed and uncompressed hashes, source identity, namespace mappings, and anchor
-  and target counts.
-- Recognize Git's explicitly disabled configuration locations when checking a
-  retirement batch. Effective configuration files remain covered; unsupported
-  queries and diagnostic failures still stop the operation.
-- Update the current ROADMAP version heading in place during release preparation. Consecutive
-  bumps preserve current capability prose, planned work and existing history without adding
-  sections; LF/CRLF and nonstandard-heading preservation have synthetic regression coverage.
-- Require source-owned configuration applicability instead of inferring settings from prose.
-  Missing declarations remain unknown; storage-only tools retain E8 without invented registries.
-- Bind report, staging, worklist and rollback writes to their declared producer artifacts through
-  the pinned Guards API. Reject ignored, undeclared, retired or uncommitted output destinations.
-- Distinguish static lifecycle declarations, blank-required rejection, deterministic templates
-  and explicit configured doctor readiness. Native entrypoints remain supported; synthetic
-  execution requires an inspected fixture opt-in and keeps all E1-E8 result rows.
+Changes since `7c53406`; earlier history is in git.
 
 ### Changed
-- Use matching English and Chinese color PNG workflow diagrams, with checked-in DOT sources
-  and a renderer, for creation, evidence validation, independent review, iteration and authorized
-  deployment; preserve evaluator availability limits.
-- Consolidate current documentation in authoritative sections, separate the roadmap from release
-  history, and require semantic preservation and matching EN/CN meaning during authoring and review.
-  Scaffold README and philosophy templates ask for the problem, evidence, decision, tradeoffs and
-  limits; the roadmap template separates current capabilities from plans and links release history.
-- Move pure storage-contract validation and matching to Guards; Smith retains the thin adapter,
-  inventory and reviewed retirement workflow.
-- Accept complete legacy and current Style reports, retaining maintenance-only NOT_APPLICABLE
-  rows separately without exempting required skill documentation checks.
+- `reference/repo-layout.md` is the single spec for skill repositories: every artifact needs a consumer, a change trigger and one home, and has one lifecycle (Operating, Derived or Record). It absorbs the documentation contract.
+- SKILL.md states the workflow as research, overlap check, draft, minimal scaffold, description tuning, one real use as acceptance, deploy and release.
+- `scaffold_skill.py` emits only required files with real content: README, LICENSE, `.gitignore`, `.githooks` shims, `.dataclass.json`, `plugin.json`, SKILL.md and CHANGELOG, plus CITATION.cff and the provenance block for DaizeDong repositories. It takes `--owner`, `--chinese` and a description of at most 180 characters; `--with-config` puts its scripts and settings reference under `skills/<name>/`.
+- `bump_version.py <repo> patch|minor|major --notes FILE` writes `plugin.json`, `pyproject.toml`, CITATION.cff and a CHANGELOG section, then commits and tags `vX.Y.Z`; `--baseline SHA` cuts the first release of an untagged repository.
+- `check_conformance.py` checks SKILL.md metadata, the 180-character description cap, size, pointers and reference load conditions, placeholder text, `plugin.json` fields against the origin owner, version agreement, release tag and contracts, and runs the fleet-guards and fleet-style privacy checks. Retired documents are reported as WARN.
+- `apply_provenance.py` derives the badge and section from the target's CITATION.cff and no longer records a skill-smith version.
+- The configuration check documents switching in the settings reference instead of EN/CN README sections.
+- Companion records under `data/design/**` and `data/audits/**` are declared in the storage contract.
+- Fleet status and trim writers check their destination once, inside a versioned companion; PRIVATE publication is enforced by the commit-time `.githooks` shims, which run the local fleet-guards and fleet-style checkouts.
+- `fleet-verdict.ps1` ships with the skill; `automation/tasks.json` declares the daily `SkillSmithFleetCheck`.
+
+### Removed
+- ROADMAP.md, PHILOSOPHY.md, README_CN.md, the Unreleased ledger, version and language badges, and the README section skeleton.
+- The acceptance gate (`acceptance_gate.py`, G1 to G8 evidence contracts), `version_sites.py`, `make_library_fixtures.py`, the package CI workflow, `requirements.txt` and the test suite.
+- `tools/render_diagrams.py` replaces each repository's copy of `docs/diagrams/render.py`.
 
 ## [0.2.0] - 2026-10-07
 ### Changed
