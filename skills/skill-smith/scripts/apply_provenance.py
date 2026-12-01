@@ -6,7 +6,9 @@ carries a references entry for skill-smith. From it the command derives a "Built
 README badge and an "Acknowledgements and Citation" section (致谢与引用 in a README_CN card). The
 repository keeps its own LICENSE.
 
-The command adds whichever parts are missing and changes nothing else. It refuses a repository
+The command adds whichever parts are missing and regenerates the section and the skill-smith
+reference in place (no skill-smith version), replacing any older wording. It changes nothing else.
+It refuses a repository
 whose origin owner is not DaizeDong, because the mark names a DaizeDong repository and must never
 link it to a repository on another account.
 
@@ -118,8 +120,12 @@ def insert_badge(text):
 
 
 def insert_section(text, heading, body, anchors):
-    if heading in text:
-        return text
+    m = re.search(r"^" + re.escape(heading) + r"[ \t\r]*$", text, re.M)
+    if m:
+        nxt = re.search(r"^## ", text[m.end():], re.M)
+        if not nxt:
+            return text[:m.start()] + body
+        return text[:m.start()] + body + "\n" + text[m.end() + nxt.start():]
     for anchor in anchors:
         m = re.search(r"^" + re.escape(anchor) + r".*$", text, re.M)
         if m:
@@ -128,9 +134,19 @@ def insert_section(text, heading, body, anchors):
 
 
 def add_reference(cff):
-    if re.search(r"^\s*-?\s*title:\s*[\"']?skill-smith[\"']?\s*$", cff, re.M):
-        return cff
     nl = "\r\n" if "\r\n" in cff else "\n"
+    lines = cff.splitlines(True)
+    hit = next((i for i, line in enumerate(lines)
+                if re.match(r"^\s*-?\s*title:\s*[\"']?skill-smith[\"']?\s*$", line)), None)
+    if hit is not None:
+        # Rewrite the whole list item that holds the skill-smith title, so an old version: goes.
+        start = next((i for i in range(hit, -1, -1) if re.match(r"^[ \t]*-\s", lines[i])), hit)
+        indent = re.match(r"^[ \t]*", lines[start]).group(0)
+        end = start + 1
+        while end < len(lines) and (not lines[end].strip()
+                                    or len(lines[end]) - len(lines[end].lstrip()) > len(indent)):
+            end += 1
+        return "".join(lines[:start]) + smith_reference(indent).replace("\n", nl) + "".join(lines[end:])
     m = re.search(r"^references:[ \t]*\r?\n", cff, re.M)
     if not m:
         return cff.rstrip("\r\n") + nl + "references:" + nl + smith_reference().replace("\n", nl)
@@ -187,7 +203,7 @@ def apply(root, dry_run=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Add the missing parts of the skill-smith provenance mark.")
+    ap = argparse.ArgumentParser(description="Add or regenerate the skill-smith provenance mark.")
     ap.add_argument("repo")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
