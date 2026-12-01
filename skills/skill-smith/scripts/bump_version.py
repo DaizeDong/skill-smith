@@ -33,7 +33,7 @@ RE_RELEASED = re.compile(r"^##\s*\[(" + SEMVER + r")\]", re.M)
 RE_UNRELEASED = re.compile(r"^##\s*\[?Unreleased\]?[^\n]*\n", re.M | re.I)
 RE_PLACEHOLDER = re.compile(
     r"^\s*(?:[-*+]\s+)?(?:TODO|TBD|FIXME)\b|<\s*(?:fill|insert)[^>]*>|\{\{[^}\n]+\}\}|"
-    r"\bREPLACE_ME\b|placeholder\s+(?:text|body)|待填写|待补充", re.I | re.M)
+    r"\bREPLACE_ME\b|待填写|待补充", re.I | re.M)
 
 
 def read(path):
