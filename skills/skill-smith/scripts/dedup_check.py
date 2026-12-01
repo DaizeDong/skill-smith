@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-library description overlap check (Acceptance Gate G4).
+"""Cross-library description overlap check (Step 1 of SKILL.md).
 
 Overlapping skill descriptions cause wrong-skill selection / dilution. This flags pairs of installed
 skills whose descriptions are too similar, and (with --desc) checks a candidate against the library
@@ -9,7 +9,7 @@ Usage:
   python dedup_check.py [--skills-dir ~/.claude/skills] [--threshold 0.4]
                         [--installed-plugins ~/.claude/plugins/installed_plugins.json]
                         [--desc "candidate description"] [--name candidate-name]
-Uses the same active user and plugin inventory as G3. Stale cache copies are not scanned.
+Uses the same active user and plugin inventory as budget_check.py. Stale cache copies are not scanned.
 Stdlib only. Similarity = Jaccard over content-word sets. Exits 1 if any pair >= threshold,
 2 if coverage is incomplete without a known overlap, and 0 only for a complete distinct library.
 """

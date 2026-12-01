@@ -695,7 +695,7 @@ def conformance_evidence(returncode, stdout, stderr):
 
 
 def check_conformance(repos, timeout):
-    c = Check("conformance", "Skill Repo Spec v1 conformance (check_conformance.py)")
+    c = Check("conformance", "skill repository conformance (check_conformance.py)")
     if not os.path.isfile(CONFORMANCE):
         c.note = "check_conformance.py not found next to this script"
         c.add(UNKNOWN, "check_conformance.py", CONFORMANCE)
@@ -712,7 +712,7 @@ def check_conformance(repos, timeout):
                          linted)))
     for name, path in items:
         if not os.path.isfile(os.path.join(path, ".claude-plugin", "plugin.json")):
-            # Spec v1 does not apply, but say so. Silently dropping the repo means a plugin.json
+            # The layout does not apply, but say so. Silently dropping the repo means a plugin.json
             # that gets deleted or renamed removes the repo from coverage with no trace anywhere.
             c.add(SKIP, name, "no .claude-plugin/plugin.json")
             continue
@@ -723,7 +723,7 @@ def check_conformance(repos, timeout):
 
 # --- check 4: does the installed library still fit in the system prompt? --------------------------
 def check_budget(skills_dir, code_root, timeout, listing=None, capacity=None):
-    """Run budget_check.py (G3) once for the whole machine.
+    """Run budget_check.py once for the whole machine.
 
     Every other check here is per repo. This one is per LIBRARY, and it is the only check whose
     failure is invisible by construction: past the cutoff a skill's description is dropped from the
@@ -758,7 +758,7 @@ def check_budget(skills_dir, code_root, timeout, listing=None, capacity=None):
     overflow appearing or clearing. It is carried into the row detail so that answering "is
     tonight's colour new?" needs no second tool and no memory of last night's char counts.
     """
-    c = Check("budget", "installed skill descriptions still fit in the system prompt (G3)")
+    c = Check("budget", "installed skill descriptions still fit in the system prompt")
     if not os.path.isfile(BUDGET):
         c.note = "budget_check.py not found next to this script"
         c.add(UNKNOWN, "budget_check.py", BUDGET)
@@ -1323,8 +1323,8 @@ def main(argv=None):
     ap.add_argument("--skills-dir", default=DEFAULT_SKILLS_DIR)
     ap.add_argument("--code-root", default=DEFAULT_CODE_ROOT,
                     help="where the fleet's working copies live")
-    ap.add_argument("--listing", help="captured current skill listing for measured G3 visibility; absent evidence stays UNKNOWN")
-    ap.add_argument("--capacity", type=int, help="explicit current G3 capacity policy; historical estimates are not enforced")
+    ap.add_argument("--listing", help="captured current skill listing for measured visibility; absent evidence stays UNKNOWN")
+    ap.add_argument("--capacity", type=int, help="explicit current capacity policy; historical estimates are not enforced")
     ap.add_argument("--status-json", default=DEFAULT_STATUS,
                     help="machine-readable result; the caller checks its utc for freshness")
     ap.add_argument("--no-status", action="store_true", help="do not write the status file")

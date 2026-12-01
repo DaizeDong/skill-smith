@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Set a skill repo's GitHub remote metadata to Skill Repo Spec v1 (topics + description + homepage).
+"""Set a skill repo's GitHub remote metadata (topics + description + homepage).
 
 This is the deploy-time complement to check_conformance.py (which only lints LOCAL files). It writes
 the REMOTE metadata that a plain `git push` leaves unset -- the root-cause gap that left freshly
 published skill repos with topics=null. Run it right after the first push (deploy.md Step 8), then
-verify with check_remote_conformance.py (Gate G6b).
+verify with check_remote_conformance.py.
 
 What it does (idempotent -- safe to re-run):
   (a) PUT repos/<owner>/<repo>/topics = base-9 + domain topics (deduped, lowercased, sanitized, <=20).
@@ -36,7 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from github_identity import github_environment, owner_repo_from_homepage
 
-# Skill Repo Spec v1 -- base-9 GitHub topics (identity fingerprint, every repo MUST carry all 9).
+# Base-9 GitHub topics (identity fingerprint, every repo MUST carry all 9).
 BASE9 = ["claude-code", "claude-plugin", "claude-skill", "claude",
          "ai", "ai-agent", "agent", "llm", "skill"]
 MAX_TOPICS = 20  # GitHub hard limit

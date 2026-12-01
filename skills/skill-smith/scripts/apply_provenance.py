@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Add the skill-smith provenance mark to a skill repository built with skill-smith.
 
-The mark has four parts (reference/repo-layout.md, Provenance):
-  1. a "Built with skill-smith" README badge linking the skill-smith repository;
-  2. an "Acknowledgements and Citation" README section (and 致谢与引用 in README_CN.md);
-  3. CITATION.cff for the repository with a references entry for skill-smith;
-  4. the repository keeps its own LICENSE; the section notes the scaffold and checks are MIT.
+The mark (reference/repo-layout.md section 2.7) has its home in the target's CITATION.cff, which
+carries a references entry for skill-smith. From it the command derives a "Built with skill-smith"
+README badge and an "Acknowledgements and Citation" section (致谢与引用 in a README_CN card). The
+repository keeps its own LICENSE.
 
 The command adds whichever parts are missing and changes nothing else. It refuses a repository
 whose origin owner is not DaizeDong, because the mark names a DaizeDong repository and must never
@@ -29,42 +28,34 @@ BADGE = ("[![Built with skill-smith](https://img.shields.io/badge/Built%20with-s
          "?style=flat)](" + SMITH_URL + ")")
 SECTION_EN = "## Acknowledgements and Citation"
 SECTION_CN = "## 致谢与引用"
-SMITH_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
 
-def smith_version():
-    with open(os.path.join(SMITH_ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
-        return json.load(f)["version"]
-
-
-def section_en(name, version):
+def section_en(name):
     return (SECTION_EN + "\n\n"
-            "Built with [skill-smith](" + SMITH_URL + ") v" + version + ". The scaffold and "
-            "conformance checks come from skill-smith (MIT); " + name + " keeps its own "
+            "Built with [skill-smith](" + SMITH_URL + ") (MIT); " + name + " keeps its own "
             "[LICENSE](LICENSE). To cite " + name + ", use [CITATION.cff](CITATION.cff) "
             "(\"Cite this repository\" on GitHub).\n")
 
 
-def section_cn(name, version):
+def section_cn(name):
     return (SECTION_CN + "\n\n"
-            "本仓库用 [skill-smith](" + SMITH_URL + ") v" + version + " 构建。脚手架和规范检查来自 "
-            "skill-smith（MIT）；" + name + " 使用自己的 [LICENSE](LICENSE)。引用 " + name +
-            " 请用 [CITATION.cff](CITATION.cff)（GitHub 上的 \"Cite this repository\"）。\n")
+            "本仓库用 [skill-smith](" + SMITH_URL + ")（MIT）构建，" + name + " 使用自己的 "
+            "[LICENSE](LICENSE)。引用 " + name + " 请用 [CITATION.cff](CITATION.cff)"
+            "（GitHub 上的 \"Cite this repository\"）。\n")
 
 
-def smith_reference(version, indent="  "):
+def smith_reference(indent="  "):
     lines = ["- type: software",
              "  title: skill-smith",
              "  authors:",
              "    - alias: " + OWNER,
-             '  version: "%s"' % version,
              "  license: MIT",
              '  repository-code: "%s"' % SMITH_URL,
              '  url: "%s"' % SMITH_URL]
     return "".join(indent + line + "\n" for line in lines)
 
 
-def citation_cff(name, owner, version, abstract, smith_ver):
+def citation_cff(name, owner, version, abstract):
     url = "https://github.com/%s/%s" % (owner, name)
     text = ("cff-version: 1.2.0\n"
             'message: "If you use %s, please cite it as below."\n' % name
@@ -80,7 +71,7 @@ def citation_cff(name, owner, version, abstract, smith_ver):
              'repository-code: "%s"\n' % url
              + 'url: "%s"\n' % url
              + "references:\n"
-             + smith_reference(smith_ver))
+             + smith_reference())
     return text
 
 
@@ -136,16 +127,16 @@ def insert_section(text, heading, body, anchors):
     return text.rstrip("\n") + "\n\n" + body
 
 
-def add_reference(cff, smith_ver):
+def add_reference(cff):
     if re.search(r"^\s*-?\s*title:\s*[\"']?skill-smith[\"']?\s*$", cff, re.M):
         return cff
     nl = "\r\n" if "\r\n" in cff else "\n"
     m = re.search(r"^references:[ \t]*\r?\n", cff, re.M)
     if not m:
-        return cff.rstrip("\r\n") + nl + "references:" + nl + smith_reference(smith_ver).replace("\n", nl)
+        return cff.rstrip("\r\n") + nl + "references:" + nl + smith_reference().replace("\n", nl)
     nxt = re.match(r"([ \t]*)-\s", cff[m.end():])
     indent = nxt.group(1) if nxt else "  "
-    return cff[:m.end()] + smith_reference(smith_ver, indent).replace("\n", nl) + cff[m.end():]
+    return cff[:m.end()] + smith_reference(indent).replace("\n", nl) + cff[m.end():]
 
 
 def apply(root, dry_run=False):
@@ -161,9 +152,8 @@ def apply(root, dry_run=False):
         return 2
     name, version, abstract = repo_metadata(root)
     if name == "skill-smith":
-        print("skill-smith is the source of the mark; it carries CITATION.cff and How to Cite instead.")
+        print("skill-smith is the source of the mark; it carries only its own CITATION.cff.")
         return 0
-    smith_ver = smith_version()
     changed = []
 
     def update(rel, fn):
@@ -179,20 +169,18 @@ def apply(root, dry_run=False):
                 with open(path, "w", encoding="utf-8", newline="") as f:
                     f.write(new)
 
-    update("README.md", lambda t: insert_section(
-        insert_badge(t), SECTION_EN, section_en(name, smith_ver),
-        ("## Languages", "## Roadmap", "## License")))
-    update("README_CN.md", lambda t: insert_section(
-        insert_badge(t), SECTION_CN, section_cn(name, smith_ver),
-        ("## 语言", "## Roadmap", "## 许可")))
     cff = os.path.join(root, "CITATION.cff")
     if os.path.isfile(cff):
-        update("CITATION.cff", lambda t: add_reference(t, smith_ver))
+        update("CITATION.cff", add_reference)
     else:
         changed.append("CITATION.cff")
         if not dry_run:
             with open(cff, "w", encoding="utf-8", newline="\n") as f:
-                f.write(citation_cff(name, owner, version, abstract, smith_ver))
+                f.write(citation_cff(name, owner, version, abstract))
+    update("README.md", lambda t: insert_section(
+        insert_badge(t), SECTION_EN, section_en(name), ("## License",)))
+    update("README_CN.md", lambda t: insert_section(
+        insert_badge(t), SECTION_CN, section_cn(name), ("## 许可",)))
     verb = "would change" if dry_run else "changed"
     print("%s: %s" % (verb, ", ".join(changed)) if changed else "provenance complete; nothing changed")
     return 0

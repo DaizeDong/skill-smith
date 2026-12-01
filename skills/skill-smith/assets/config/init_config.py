@@ -6,7 +6,7 @@ Explicit --out and CONFIG selections take precedence. Without a selection, reuse
 an existing companion; when none exists, stop with instructions to create one (there is no
 home-directory default).
 
-Usage: python scripts/init_config.py [--skill <consumer-name>] [--out <dir>] [--force]
+Usage: python skills/<name>/scripts/init_config.py [--skill <consumer-name>] [--out <dir>] [--force]
 Stdlib only. Never writes secrets. A skeleton does not establish functional readiness.
 """
 import argparse
@@ -172,7 +172,7 @@ def main():
     print("     secrets/<slug>.env (ignored by default). Generate it from your credential store when you")
     print("     use one; never hand-edit a generated file. See secrets/README.md.")
     print("  2) export %s=%s   (or use the default path)" % (env_var(skill), out))
-    print("  3) python scripts/verify_config.py   # doctor: checks config shape; add a tool-specific exercise")
+    print("  3) python verify_config.py (beside this script)   # doctor: checks config shape; add a tool-specific exercise")
     return 0
 
 

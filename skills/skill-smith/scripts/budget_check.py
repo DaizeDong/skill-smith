@@ -264,7 +264,7 @@ def plugin_tier_rows(installed_json):
 
 
 def library_inventory(skills_dir, code_root, installed_json):
-    """The shared G3/G4 population: user skills plus active plugin installs, with coverage gaps."""
+    """The shared budget and dedup population: user skills plus active plugin installs, with coverage gaps."""
     problems = []
     rows = user_tier_rows(skills_dir, code_root, problems)
     plugins, unresolved = plugin_tier_rows(installed_json)
@@ -406,7 +406,7 @@ def measure_losses(rows, listing):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="G3: does the installed library fit in the prompt?")
+    ap = argparse.ArgumentParser(description="Does the installed library fit in the prompt?")
     ap.add_argument("--skills-dir", default=os.path.expanduser("~/.claude/skills"))
     ap.add_argument("--code-root", default=os.path.expanduser("~/CodesClaude"),
                     help="a skill resolving under here is OURS, and only OURS has a per-skill cap")
@@ -543,7 +543,7 @@ def main():
 
     # --- verdict ---------------------------------------------------------------------------------
     # Two finding classes, and a third axis that decides the COLOUR rather than the finding:
-    #   description WORDING over the per-skill cap -> OURS only. Ours is authored to Spec-v1; LOCAL
+    #   description WORDING over the per-skill cap -> OURS only. Ours follow repo-layout.md; LOCAL
     #       and plugin skills predate it or belong to somebody else, and failing them for that would
     #       be a red nobody can ever clear.
     #   the LIBRARY over capacity -> a finding whoever owns the descriptions, because an invisible
@@ -591,7 +591,7 @@ def main():
     if non_ours_long:
         print("  note: %d skill(s) outside the `ours` tier are over the %d-char per-skill cap."
               % (non_ours_long, a.per_skill_max))
-        print("        The cap is a Spec-v1 authoring rule for skills this repo produces, so length")
+        print("        The cap is a repo-layout.md authoring rule for skills this repo produces, so length")
         print("        alone never fails for them. The library TOTAL is a finding for every tier.")
 
     if state == OK:

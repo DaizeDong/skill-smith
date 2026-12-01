@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trim skill SKILL.md frontmatter descriptions to a char cap — SEMANTICS-PRESERVING.
 
-Library-maintenance tool for the Acceptance Gate's budget concern (G3): when the installed skill
+Library-maintenance tool for the whole-library description budget: when the installed skill
 set exceeds the system-prompt metadata budget, descriptions get silently truncated. This trims them
 down without losing trigger intent — but never by blind truncation.
 

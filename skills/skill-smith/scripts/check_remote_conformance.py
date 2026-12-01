@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Skill Repo Spec v1 REMOTE linter -- Acceptance Gate G6b. See ../reference/acceptance-gate.md.
+"""Remote metadata check for a published skill repository. See ../reference/deploy.md.
 
-G6 (check_conformance.py) only validates LOCAL files; it cannot see what GitHub actually stored. The
-root cause of the topics=null incident was exactly that blind spot: repos passed G6, were pushed, and
-shipped with NO remote topics/description because `git push` never sets them. G6b closes the loop by
-querying the live GitHub repo and asserting the Spec-v1 remote metadata is in place.
+check_conformance.py validates local files only; `git push` never sets topics or a description.
+This queries the live GitHub repository for the metadata deploy.md requires.
 
 Checks (against the live repo via gh):
   - base-9 topics ALL present (claude-code claude-plugin claude-skill claude ai ai-agent agent llm skill)
@@ -119,7 +117,7 @@ def main():
         print("ERROR: owner and repo must identify one github.com repository.", file=sys.stderr)
         return 2
 
-    print("Skill Repo Spec v1 REMOTE conformance (G6b): %s/%s" % (owner, repo))
+    print("Remote metadata: %s/%s" % (owner, repo))
     print("-" * 64)
 
     data, skip = fetch_remote(owner, repo)
@@ -170,7 +168,7 @@ def main():
     print("-" * 64)
     print("  topics on repo (%d): %s" % (len(topics), ", ".join(topics) or "(none)"))
     if n_fail == 0:
-        print("PASS: remote metadata conforms to Skill Repo Spec v1.")
+        print("PASS: remote metadata meets reference/deploy.md.")
         return 0
     print("FAIL (%d): remote metadata incomplete -> run set_repo_metadata.py and re-check." % n_fail)
     return 1

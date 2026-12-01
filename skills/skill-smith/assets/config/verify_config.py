@@ -6,7 +6,7 @@ Explicit --config-dir and CONFIG selections take precedence and never fall throu
 Exit 0 means template conformance only, 1 means a failed check, 2 means a usage error.
 Functional readiness requires the consuming skill's own checks and exercise.
 
-Usage: python scripts/verify_config.py [--skill <consumer-name>] [--config-dir <dir>]
+Usage: python skills/<name>/scripts/verify_config.py [--skill <consumer-name>] [--config-dir <dir>]
 Stdlib only. Never echoes secret values.
 """
 import argparse
@@ -89,7 +89,7 @@ def main():
     print("Discovery env var: %s" % env_var(skill))
     if not cfg:
         print("  [%s] config located -> none found." % FAIL)
-        print("       Set %s=<dir> or run: python scripts/init_config.py" % env_var(skill))
+        print("       Set %s=<dir> or run init_config.py beside this script" % env_var(skill))
         return 1
     print("  resolved via %s -> %s" % (how, cfg))
     print("-" * 60)

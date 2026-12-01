@@ -1,4 +1,4 @@
-# __NAME__, Config
+# Configuring __NAME__
 
 `__NAME__` is **config-bearing**: it reads per-user / per-machine state (API keys, installed-tool
 registry, endpoints) from a **separate companion config repo** that you create and keep private.
@@ -97,20 +97,20 @@ snapshots need a specific consumer or deliverable before they qualify for retent
 Undeclared paths are not permitted write destinations. Existing unknown paths require review;
 they are not deleted by default. A `rebuildable` or `retired` label alone does not authorize deletion.
 Verify that writers, consumers and recovery procedures no longer need a path before applying a
-reviewed removal plan. G8 validates the main-repo contract schema; companion visibility, actual
+reviewed removal plan. check_config_conformance.py validates the main-repo contract schema; companion visibility, actual
 contents and capability-specific domain schemas need their own checks.
 
 ## First-time setup (E3)
 
 ```bash
 # 1. Reuse the discovered companion, or create a deterministic empty skeleton (E4):
-python scripts/init_config.py            # prints the selected path; --out <dir> selects one
+python skills/__NAME__/scripts/init_config.py            # prints the selected path; --out <dir> selects one
 
 # 2. For a custom path, export the path printed above:
 # export __ENVVAR__=/path/to/private-companion
 
 # 3. Check the generic schema and directories:
-python scripts/verify_config.py          # PASS/FAIL per shape check; names missing items
+python skills/__NAME__/scripts/verify_config.py          # PASS/FAIL per shape check; names missing items
 ```
 
 A passing doctor means the template conforms, including an empty `tools` list. Populate the
@@ -130,6 +130,6 @@ export __ENVVAR__=~/configs/work       # config A
 export __ENVVAR__=~/configs/personal   # config B, same skill, different state
 ```
 
-Verify the swap: `python scripts/init_config.py --out ~/configs/work` and `--out ~/configs/personal`,
+Verify the swap: `python skills/__NAME__/scripts/init_config.py --out ~/configs/work` and `--out ~/configs/personal`,
 run `verify_config.py` against each, then flip `$__ENVVAR__` between them. Both must print the selected
-path and pass shape checks. Configured G8 acceptance also needs filled configs and functional evidence.
+path and pass shape checks. Acceptance of a configured skill is one real use with filled configs.

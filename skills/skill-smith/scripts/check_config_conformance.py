@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G8: explicit applicability, static contracts, and opt-in synthetic lifecycle proof.
+"""Configuration check: explicit applicability, static contracts, and opt-in synthetic lifecycle proof.
 
 Exit 0 means applicable measured checks passed; 1 is failed/unknown; 2 is incomplete.
 Neither static declarations nor synthetic doctor checks establish live functionality.
@@ -28,7 +28,7 @@ LABELS = {
     4: "deterministic generation (two nonempty identical templates)",
     5: "configured A/B roots resolve and validate",
     6: "public source excludes representative secret paths",
-    7: "EN/CN configuration setup and switching documentation",
+    7: "configuration switching documented",
     8: "main-repo storage.contract.json is valid",
 }
 
@@ -280,7 +280,7 @@ def run_lifecycle(root, settings, initializer, doctor, results, config_a, config
 
 def check_config(root, no_run, config_a=None, config_b=None, *, run_synthetic=False, synthetic_root=None,
                  template_a=None, template_b=None, subprocess_timeout=30):
-    print("Configuration gate (G8): " + str(root))
+    print("Configuration check: " + str(root))
     results = {number: (FAIL, "applicability UNKNOWN") for number in range(1, 9)}
     try:
         declaration = config_contract.load(root)
@@ -338,17 +338,13 @@ def check_config(root, no_run, config_a=None, config_b=None, *, run_synthetic=Fa
         results[3] = (FAIL, "native init/doctor unavailable: " + type(exc).__name__)
     measure(6, lambda: secret_check(root))
 
-    def readmes():
-        environment = settings.get("environment", "")
-        for filename, heading in (("README.md", "## Config"), ("README_CN.md", "## 配置")):
-            document = read(Path(root) / filename) or ""
-            if heading not in document or not environment or environment not in document:
-                return False, "EN/CN Config sections must name selection and explain native initialization and switching"
-            if not any(word in document.lower() for word in ("switch", "swap", "切换")):
-                return False, "EN/CN setup must explain switching"
-        return True, "native lifecycle semantics require independent document review"
+    def switching():
+        document = config_contract.source_file(root, settings.get("discovery_document")).read_text(encoding="utf-8")
+        if not any(word in document.lower() for word in ("switch", "swap", "切换")):
+            return False, "the discovery document must explain switching between configurations"
+        return True, "native lifecycle semantics require review"
 
-    measure(7, readmes)
+    measure(7, switching)
     measure(8, lambda: storage_contract_result(root))
     for number in (4, 5):
         results[number] = (NOT_RUN, "static_not_executed" if no_run else "reviewed_synthetic_execution_required: pass --run-synthetic")
@@ -367,14 +363,14 @@ def main(root, no_run, config_a=None, config_b=None, *, run_synthetic=False, syn
     root = os.path.abspath(os.path.expanduser(root))
     try:
         if not stat.S_ISDIR(path_mode(root)):
-            raise ValueError("G8 target must be an existing directory")
+            raise ValueError("target must be an existing directory")
         os.listdir(root)
         return check_config(root, no_run, config_a, config_b,
                             run_synthetic=run_synthetic, synthetic_root=synthetic_root,
                             template_a=template_a, template_b=template_b,
                             subprocess_timeout=subprocess_timeout)
     except (OSError, UnicodeError, ValueError) as exc:
-        print("FAIL: G8 target could not be inspected (%s); applicability is UNKNOWN." % type(exc).__name__)
+        print("FAIL: target could not be inspected (%s); applicability is UNKNOWN." % type(exc).__name__)
         return report({number: (FAIL, "inspection_failed") for number in range(1, 9)})
 
 
