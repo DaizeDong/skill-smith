@@ -436,7 +436,10 @@ def check_provenance(root):
     import apply_provenance
     label = "provenance: Built with skill-smith mark"
     owner = apply_provenance.origin_owner(root)
-    if owner is not None and owner.lower() != apply_provenance.OWNER.lower():
+    if owner is None:
+        check(label, NOT_APPLICABLE, "no origin; owner unknown")
+        return
+    if owner.lower() != apply_provenance.OWNER.lower():
         check(label, NOT_APPLICABLE, "origin owner %s; the mark goes only into %s repositories"
               % (owner, apply_provenance.OWNER))
         return
