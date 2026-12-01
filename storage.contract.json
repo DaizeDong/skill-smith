@@ -166,20 +166,6 @@
       "max_bytes": 4194304
     },
     {
-      "artifact_id": "current-acceptance",
-      "path_pattern": "data/acceptance/**",
-      "purpose": "One current acceptance reference closure",
-      "schema": "reference/acceptance-gate.md manifest and evaluator contracts",
-      "producer": "Independent current evaluator",
-      "consumer_or_final_deliverable": "acceptance_gate.py and current acceptance review",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep the selected manifest, frozen policy and only its necessary references; retire superseded attempts after extracting a useful conclusion"
-      },
-      "rebuild_or_restore": "Rerun the evaluator for the current source candidate; never relabel stale evidence",
-      "max_bytes": 8388608
-    },
-    {
       "artifact_id": "current-research",
       "path_pattern": "data/research/**",
       "purpose": "Research brief and sources needed by current work",
@@ -192,6 +178,34 @@
       },
       "rebuild_or_restore": "Refresh research from cited sources and preserve only missing useful conclusions",
       "max_bytes": 8388608
+    },
+    {
+      "artifact_id": "dated-records",
+      "path_pattern": "data/design/**",
+      "purpose": "Dated design records, review dispositions and migration worklists for skill-smith and the skill fleet",
+      "schema": "Markdown under data/design/<date>-<topic>/; a worklist is Operating while open and a Record once closed",
+      "producer": "Skill-smith design and migration sessions",
+      "consumer_or_final_deliverable": "The owner, and the agent working the open migration worklist",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while a reader exists; delete a record nobody will read again"
+      },
+      "rebuild_or_restore": "Restore from the companion's git history; records are not regenerated",
+      "max_bytes": 2097152
+    },
+    {
+      "artifact_id": "audit-records",
+      "path_pattern": "data/audits/**",
+      "purpose": "Dated fleet audit records",
+      "schema": "Markdown and JSON under data/audits/<date>-<topic>/",
+      "producer": "Fleet audits run by the owner or an agent",
+      "consumer_or_final_deliverable": "The owner and later migration sessions",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while a reader exists; delete a record nobody will read again"
+      },
+      "rebuild_or_restore": "Restore from the companion's git history",
+      "max_bytes": 4194304
     },
     {
       "artifact_id": "requested-maintenance-result",
