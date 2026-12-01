@@ -23,6 +23,7 @@ import re
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import version_sites  # noqa: E402  (sibling module: the one definition of where a version lives)
+import apply_provenance  # noqa: E402  (sibling module: the one definition of the skill-smith mark)
 
 # The badge block, including the Roadmap badge that is one of the five version sites, is defined
 # once in version_sites.py. check_conformance.py reads those sites and bump_version.py rewrites
@@ -627,8 +628,18 @@ def main():
         raise SystemExit("Generated skill frontmatter did not preserve its metadata")
 
     print("Scaffolding %s (v%s) at %s" % (name, ver, root))
-    write(os.path.join(root, "README.md"), sub(README_TMPL), a.force)
-    write(os.path.join(root, "README_CN.md"), sub(README_CN_TMPL), a.force)
+    # Provenance (reference/repo-layout.md): badge, acknowledgement section and CITATION.cff.
+    smith_ver = apply_provenance.smith_version()
+    readme = apply_provenance.insert_section(
+        apply_provenance.insert_badge(sub(README_TMPL)), apply_provenance.SECTION_EN,
+        apply_provenance.section_en(name, smith_ver), ("## Languages",))
+    readme_cn = apply_provenance.insert_section(
+        apply_provenance.insert_badge(sub(README_CN_TMPL)), apply_provenance.SECTION_CN,
+        apply_provenance.section_cn(name, smith_ver), ("## 语言",))
+    write(os.path.join(root, "README.md"), readme, a.force)
+    write(os.path.join(root, "README_CN.md"), readme_cn, a.force)
+    write(os.path.join(root, "CITATION.cff"), apply_provenance.citation_cff(
+        name, apply_provenance.OWNER, ver, a.description, smith_ver), a.force)
     write(os.path.join(root, "LICENSE"), sub(LICENSE_TMPL), a.force)
     write(os.path.join(root, "PHILOSOPHY.md"), sub(PHILOSOPHY_TMPL), a.force)
     write(os.path.join(root, "ROADMAP.md"), sub(ROADMAP_TMPL), a.force)

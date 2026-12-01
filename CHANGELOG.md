@@ -4,6 +4,16 @@ All notable changes to this project are documented here (Keep a Changelog style)
 
 ## [Unreleased]
 
+- Provenance: skill repositories built with skill-smith carry a "Built with skill-smith" badge, an
+  Acknowledgements and Citation section (致谢与引用 in README_CN) and a `CITATION.cff` with a
+  skill-smith reference, while keeping their own LICENSE. The scaffold emits the mark,
+  `scripts/apply_provenance.py <repo>` adds whichever part is missing and refuses repositories whose
+  origin owner is not DaizeDong, and conformance reports a missing mark as WARN. skill-smith itself
+  gains `CITATION.cff` and a How to Cite section; `bump_version.py` keeps `CITATION.cff` aligned.
+- Companion repositories: `reference/companion-repo.md` fixes the companion README (English, short,
+  generated layout table, sync and privacy notes), the GitHub description and the layout rule, and
+  `scripts/companion_readme.py <main> <companion>` writes the README from the main repository's
+  storage contract, writes the baseline `.gitignore` when none exists and lists undeclared entries.
 - `scripts/fleet-verdict.ps1` ships with the skill: the PowerShell reader of the fleet status
   artifact (`Get-FleetVerdict`, `Format-FleetVerdictBlock`) that digests such as a task-health
   monitor or a nightly backup dot-source. It finds `fleet_check.py` beside itself.

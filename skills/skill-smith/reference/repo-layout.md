@@ -7,13 +7,14 @@ fleet-guards checkout's `docs/DATA_BOUNDARY.md`.
 ## Files
 
 For the plugin-wrapped scaffold. Standalone software uses its own package metadata; a companion
-needs only its maintenance and DATA entry points.
+follows [companion-repo.md](companion-repo.md).
 
 | File | Required | Role |
 |---|---|---|
 | `README.md` | yes | English, authoritative |
 | `README_CN.md` | yes | Chinese, section-for-section with the English one |
-| `LICENSE` | yes | MIT |
+| `LICENSE` | yes | MIT, the repository's own |
+| `CITATION.cff` | yes | Citation for the repository with a skill-smith reference (see Provenance) |
 | `.claude-plugin/plugin.json` | yes | Plugin manifest and machine version |
 | `ROADMAP.md` | yes | Current capabilities and plans; version from the manifest |
 | `CHANGELOG.md` | yes | Keep a Changelog style |
@@ -38,7 +39,8 @@ or a number, the badges, then `[English](README.md) | [中文版](README_CN.md)`
 
 Badges in this order and colour: Claude Code Skill (orange, links the Claude Code docs), License MIT
 (blue, `LICENSE`), 0 to 2 feature badges (green), Languages EN / CN (blue, `#languages`), Roadmap
-vX.Y.Z (purple, `ROADMAP.md`). The Chinese README localizes and URL-encodes badge text.
+vX.Y.Z (purple, `ROADMAP.md`), Built with skill-smith (blueviolet, see Provenance). The Chinese
+README localizes and URL-encodes badge text.
 
 Sections, rationale first:
 
@@ -52,10 +54,29 @@ Sections, rationale first:
 7. `## How to invoke`
 8. `## Example output`
 9. `## Limitations`
-10. `## Languages` (anchor `#languages`; Chinese `#语言`)
-11. `## Roadmap · Contributing · License`
+10. `## Acknowledgements and Citation` (Chinese `## 致谢与引用`, see Provenance)
+11. `## Languages` (anchor `#languages`; Chinese `#语言`)
+12. `## Roadmap · Contributing · License`
 
 Editing one README means editing the other in the same change.
+
+## Provenance
+
+Every skill repository built with skill-smith carries one mark, in four parts:
+
+1. README badge `Built with skill-smith` linking `https://github.com/DaizeDong/skill-smith`, after
+   the Roadmap badge, in both READMEs.
+2. A short `## Acknowledgements and Citation` section (`## 致谢与引用` in `README_CN.md`) naming
+   skill-smith and the version it was built with, noting that the scaffold and conformance checks
+   come from skill-smith (MIT) and pointing to `CITATION.cff`.
+3. `CITATION.cff` (`cff-version: 1.2.0`) for the repository itself, with a `references` entry for
+   skill-smith whose author is `alias: DaizeDong`.
+4. `LICENSE` stays the repository's own; the mark never replaces or extends it.
+
+The scaffold emits all four. For an existing repository, `python scripts/apply_provenance.py <repo>`
+adds whichever parts are missing and changes nothing else (`--dry-run` lists them). It refuses a
+repository whose origin owner is not DaizeDong: the mark goes only into DaizeDong repositories and
+never links them to a repository on another account. Conformance reports a missing mark as WARN.
 
 ## GitHub topics
 
@@ -131,6 +152,7 @@ README (both languages follow it section for section):
 ## How to invoke
 ## Example output
 ## Limitations
+## Acknowledgements and Citation
 ## Languages
 ## Roadmap · Contributing · License
 ```

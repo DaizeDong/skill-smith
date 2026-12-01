@@ -66,6 +66,12 @@ contracts and cannot award acceptance. Follow
     README, ROADMAP and CHANGELOG roles distinct. Record `docs_impact` per affected behavior; freeze
     final implementation/docs/version bytes before evidence and independent review. Draft scaffolds
     and structural checks alone cannot establish document completion.
+11. Every skill repository built here carries the skill-smith provenance mark (badge,
+    acknowledgement section, `CITATION.cff` with a skill-smith reference, its own LICENSE) under
+    `reference/repo-layout.md`; `scripts/apply_provenance.py <repo>` fills gaps and refuses any
+    repository whose origin owner is not DaizeDong.
+12. A companion is PRIVATE and holds only DATA its main repository declares. Its README is generated
+    by `scripts/companion_readme.py <main> <companion>` under `reference/companion-repo.md`.
 
 ## Deliver and resume
 

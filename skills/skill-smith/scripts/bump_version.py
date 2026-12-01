@@ -229,6 +229,14 @@ def build_plan(root, new_ver, cur_ver, date, notes, prerelease):
     planned.append((path, raw, new))
     notes_out.append(note)
 
+    # 6) CITATION.cff, when present: only its own top-level version, never a reference's.
+    path = os.path.join(root, "CITATION.cff")
+    raw = vs.read_text(path) if os.path.isfile(path) else None
+    if raw is not None:
+        new = re.sub(r'(?m)^version:[ \t]*"?' + re.escape(cur_ver) + r'"?[ \t]*$', 'version: "%s"' % new_ver, raw)
+        if new != raw:
+            planned.append((path, raw, new))
+
     return planned, notes_out
 
 

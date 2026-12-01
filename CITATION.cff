@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use skill-smith, or a skill repository built with it, please cite it as below."
+title: skill-smith
+type: software
+authors:
+  - alias: DaizeDong
+abstract: "A Claude Code meta-skill that creates new skills through research, a guarded scaffold and independent review of measured evidence."
+version: "0.2.0"
+license: MIT
+repository-code: "https://github.com/DaizeDong/skill-smith"
+url: "https://github.com/DaizeDong/skill-smith"
+keywords:
+  - claude-code
+  - skill
+  - skill-authoring
+  - scaffolding

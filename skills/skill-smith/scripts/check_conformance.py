@@ -430,6 +430,37 @@ def kit_path(root, key, rel):
     return os.path.join(base, *rel.split("/")) if base else None
 
 
+def check_provenance(root):
+    """The skill-smith provenance mark (reference/repo-layout.md, Provenance). WARN only: it is a
+    presentation duty, filled by apply_provenance.py, and never a gate."""
+    import apply_provenance
+    label = "provenance: Built with skill-smith mark"
+    owner = apply_provenance.origin_owner(root)
+    if owner is not None and owner.lower() != apply_provenance.OWNER.lower():
+        check(label, NOT_APPLICABLE, "origin owner %s; the mark goes only into %s repositories"
+              % (owner, apply_provenance.OWNER))
+        return
+    name = apply_provenance.repo_metadata(root)[0]
+    cff = read(os.path.join(root, "CITATION.cff")) or ""
+    if name == "skill-smith":
+        check("provenance: CITATION.cff", True if cff.startswith("cff-version:") else WARN,
+              "" if cff else "missing CITATION.cff")
+        return
+    readme = read(os.path.join(root, "README.md")) or ""
+    readme_cn = read(os.path.join(root, "README_CN.md"))
+    missing = []
+    if "Built with skill-smith" not in readme:
+        missing.append("README badge")
+    if apply_provenance.SECTION_EN not in readme:
+        missing.append("README section")
+    if readme_cn is not None and apply_provenance.SECTION_CN not in readme_cn:
+        missing.append("README_CN section")
+    if "title: skill-smith" not in cff:
+        missing.append("CITATION.cff skill-smith reference")
+    check(label, WARN if missing else True,
+          "missing %s; run scripts/apply_provenance.py" % ", ".join(missing) if missing else "")
+
+
 def check_documentation(root, stage="accepted"):
     """Delegate structural documentation rules to the fleet-style checkout."""
     checker = kit_path(root, "style", "tools/doc_contract.py")
@@ -610,6 +641,7 @@ def main(root, stage="accepted"):
           bool(re.search(r"Languages-EN%20%2F%20CN(?:%20%2F%20[A-Z]{2})*-blue", readme)))
     check("README bilingual switch line", "[English](README.md)" in readme and "README_CN.md" in readme)
     check_documentation(root, stage)
+    check_provenance(root)
 
     # report
     print("Skill Repo Spec v1 conformance: %s" % root)

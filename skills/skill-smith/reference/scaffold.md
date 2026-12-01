@@ -30,13 +30,16 @@ The principal entry files are initialized at version `0.1.0`:
   LICENSE (MIT)
   PHILOSOPHY.md
   ROADMAP.md  CHANGELOG.md
+  CITATION.cff                       repository citation with a skill-smith reference
   .claude-plugin/plugin.json         author=DaizeDong, homepage pattern, keywords end "skill"
   skills/<name>/SKILL.md             frontmatter and body skeleton
 ```
 
 The scaffold also writes the tracked `.githooks` shims, which run the local fleet-guards and
 fleet-style checkouts named by `git config fleet.guards` and `fleet.style`. Keep the badge order: Claude Code Skill (orange), License MIT (blue),
-0 to 2 feature badges (green), Languages EN/CN (blue), then Roadmap vX.Y.Z (purple).
+0 to 2 feature badges (green), Languages EN/CN (blue), Roadmap vX.Y.Z (purple), then Built with
+skill-smith. The READMEs and `CITATION.cff` carry the provenance mark described in
+[repo-layout.md](repo-layout.md#provenance).
 
 Assign a generation owner to complete the applicable documents using
 [documentation.md](documentation.md). Map each behavior to its existing authoritative section

@@ -61,15 +61,15 @@
     {
       "artifact_id": "companion-readme",
       "path_pattern": "README.md",
-      "purpose": "Link to source-owned configuration and storage rules",
-      "schema": "Markdown links and initialization instructions",
-      "producer": "Companion initializer",
+      "purpose": "Generated layout, sync and privacy note for this companion",
+      "schema": "skills/skill-smith/reference/companion-repo.md README format",
+      "producer": "skills/skill-smith/scripts/companion_readme.py",
       "consumer_or_final_deliverable": "Operator restoring the current configuration",
       "retention_rule": {
         "class": "core",
-        "rule": "Keep one current link page; do not copy the source philosophy or historical reports"
+        "rule": "Keep one generated README; do not copy the source philosophy or historical reports"
       },
-      "rebuild_or_restore": "Regenerate the link page from the source repository"
+      "rebuild_or_restore": "Rerun companion_readme.py against the source repository"
     },
     {
       "artifact_id": "companion-ignore",

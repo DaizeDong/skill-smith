@@ -35,6 +35,8 @@ for completion, review and release duties.
 - Validate evaluator G1/G2 scores and required G3-G8 artifacts against frozen policy and candidate.
 - Measure whole-library budget and overlap, preserving missing inventory and listing evidence.
 - Hand accepted evidence to an available self-evolve provider and verify requested installation or publication separately.
+- Mark every skill repository it builds with a "Built with skill-smith" badge, an Acknowledgements and Citation section and a `CITATION.cff` that cites skill-smith; `scripts/apply_provenance.py` fills in whatever is missing.
+- Generate each private companion's README from its main repository's storage contract with `scripts/companion_readme.py`, and list companion files that contract does not declare.
 
 For an existing skill repair, use [self-evolve](https://github.com/DaizeDong/self-evolve). For finding
 a ready-made skill, use [market-intel](https://github.com/DaizeDong/market-intel). Batch work still
@@ -202,6 +204,23 @@ G8 uses explicit source-owned applicability and declared native lifecycle paths.
 generation and configured A/B results. Scenario-eval and external providers must actually exist to be selected.
 Same-account private paths provide procedural separation, not proven read denial. Installation,
 publication, external readiness and actual outcomes each need their own observed evidence.
+
+## How to Cite
+
+Use [`CITATION.cff`](CITATION.cff) ("Cite this repository" on GitHub), or:
+
+```bibtex
+@software{skill_smith,
+  author  = {DaizeDong},
+  title   = {skill-smith},
+  year    = {2026},
+  url     = {https://github.com/DaizeDong/skill-smith},
+  license = {MIT}
+}
+```
+
+Skill repositories built with skill-smith cite it the same way; see
+[Provenance](skills/skill-smith/reference/repo-layout.md#provenance).
 
 ## Languages
 

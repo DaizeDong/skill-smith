@@ -31,6 +31,8 @@ skill-smith 在生成之前安排调研，在生成之后要求测量证据。�
 - 按冻结的 policy 与候选核对 G1/G2 分数及必需的 G3-G8 证据。
 - 测量整个技能库的预算与重叠情况，保留缺失清单和缺少可见性测量的事实。
 - 将已获独立批准的证据交给可用的 self-evolve provider，另行核验授权范围内的安装或发布。
+- 给它构建的每个技能仓库加上 "Built with skill-smith" 徽章、致谢与引用一节，以及引用 skill-smith 的 `CITATION.cff`；`scripts/apply_provenance.py` 补齐缺的部分。
+- 用 `scripts/companion_readme.py` 按主仓库的存储契约生成私有伴生仓的 README，并列出契约没有声明的伴生仓文件。
 
 改进已有 skill 用 [self-evolve](https://github.com/DaizeDong/self-evolve)，
 寻找现成 skill 用 [market-intel](https://github.com/DaizeDong/market-intel)。
@@ -188,6 +190,23 @@ G8 读取源仓声明的适用性和原生生命周期入口。
 scenario-eval 和外部 provider 必须实际存在才能选择。
 同账号私有路径只提供流程隔离，不能证明无法读取。
 安装、发布、外部就绪和实际结果都需要分别观测。
+
+## 如何引用
+
+用 [`CITATION.cff`](CITATION.cff)（GitHub 上的 "Cite this repository"），或：
+
+```bibtex
+@software{skill_smith,
+  author  = {DaizeDong},
+  title   = {skill-smith},
+  year    = {2026},
+  url     = {https://github.com/DaizeDong/skill-smith},
+  license = {MIT}
+}
+```
+
+用 skill-smith 构建的技能仓库也这样引用它，见
+[Provenance](skills/skill-smith/reference/repo-layout.md#provenance)。
 
 ## 语言
 
