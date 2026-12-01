@@ -62,10 +62,11 @@ live capability needs credentials or a service that is unavailable, keep that ca
 
 ## Explicit applicability
 
-Every source has a root `config.contract.json` with integer `schema_version: 1`, a
-`repository_kind` of `skill`, `software` or `combined`, a `configuration` of `settings`,
-`runtime-storage-only` or `none`, a nonempty `rationale`, and `documentation` listing existing
-relative source documents. Repository kind controls presentation duties; configuration controls
+A skill with configuration has a root `config.contract.json` with integer `schema_version: 1`, a
+`repository_kind` of `skill`, `software` or `combined`, `configuration: settings`, a nonempty
+`rationale`, and `documentation` listing existing relative source documents. A skill without
+configuration has no `config.contract.json`; its runtime storage is declared in
+`storage.contract.json` alone. Repository kind controls presentation duties; configuration controls
 configuration applicability. The declaration belongs to the source and must agree with its actual consumers.
 Missing, unreadable or malformed declarations fail with UNKNOWN applicability and all eight rows.
 A keyword in prose or the absence of a familiar initializer never establishes applicability.
@@ -84,11 +85,9 @@ For `settings`, the `settings` object declares:
 | `doctor` | Object with relative `.py` or `.ps1` `path` and string-array `args`; selects the root through the declared environment |
 
 The scaffolder generates these declarations; its generic doctor still proves template structure
-only, so capability-specific E3 and E5 remain incomplete. Pure storage tools declare
-`runtime-storage-only`: E1-E7 are individually NOT_APPLICABLE and E8 is required. Smith uses this
-profile because external callers own initialization of its supplied runtime inputs. A `none`
-declaration means no settings or runtime-storage producer; any present storage contract is still
-validated. Independent review checks these ownership claims against code and docs.
+only, so capability-specific E3 and E5 remain incomplete. The checker still reads the older
+`runtime-storage-only` and `none` values (E1-E7 NOT_APPLICABLE, E8 checked when a storage contract
+exists); migrating such a repository deletes its `config.contract.json`.
 
 ## Checker behavior
 

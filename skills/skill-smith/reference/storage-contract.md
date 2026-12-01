@@ -80,11 +80,10 @@ resolver. It does not inspect the fleet, create files or prove write readiness.
 `Format-FleetVerdictBlock` to put the verdict in another task's digest without touching its exit code.
 `fleet_check.py --no-status` is console-only and needs no report destination.
 
-[config.contract.json](../../../config.contract.json) declares Smith as runtime-storage-only:
-`check_config_conformance.py` validates E8, with E1-E7 not applicable. Profile Sync and operators initialize the four external
-input documents in [Shared runtime configuration inputs](#shared-runtime-configuration-inputs).
-Smith does not create a settings registry. A static config check does not establish runtime storage
-readiness.
+Smith has no configuration and no `config.contract.json`; its runtime storage is declared in
+[storage.contract.json](../../../storage.contract.json). Profile Sync and operators initialize the
+four external input documents in [Shared runtime configuration inputs](#shared-runtime-configuration-inputs).
+Smith does not create a settings registry.
 
 ## Shared CLI
 

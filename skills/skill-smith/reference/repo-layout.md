@@ -85,7 +85,7 @@ which the entry is present.
 | `CHANGELOG.md` | Operating container of Record sections | Every repository with a version | Upgrader | A release (3.1) |
 | `CITATION.cff` | Operating (version, date Derived) | Attribution; DaizeDong repositories only | GitHub, citers | `bump_version.py` on release |
 | `<data path>.example` | Derived | Privacy contract; one per declared DATA file path | data_boundary, users | `tools/make_fixtures.py`, when a DATA shape changes |
-| `config.contract.json` | Operating | The skill has configuration or runtime storage | `check_config_conformance.py`, the config scripts | The config shape changes |
+| `config.contract.json` | Operating | The skill has configuration | `check_config_conformance.py`, the config scripts | The config shape changes |
 | `storage.contract.json` | Operating | The skill writes companion artifacts | fleet_guards storage_contract | A companion artifact changes |
 | `.pii-allow` | Operating | It has at least one entry | pii_guard (missing means empty) | A new exemption, one reason per line |
 | `README_CN.md` | Operating | The owner marked the repository Chinese-facing | Chinese reader | The same change as the facts it states |
