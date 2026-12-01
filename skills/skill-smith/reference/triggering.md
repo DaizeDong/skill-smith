@@ -1,51 +1,30 @@
-# Step 4, Draft the SKILL.md body + optimize the triggering description
+# Step 4: Write SKILL.md and Tune the Description
 
-The `description` field controls activation and needs both positive and negative query tests.
-Earlier guidance reports ~50% non-triggering with default passive descriptions without a linked
-source. Treat that figure as unverified context; use current measurements to assess a candidate.
+## The Body
 
-## Body and progressive loading
+- SKILL.md holds the invariants, the step table and the load condition of each reference
+  ([repo-layout.md](repo-layout.md) section 2.4). Short procedures stay in it.
+- `check_conformance.py` warns above 12,000 characters and fails above 16,000. Material moves to
+  `reference/<step>.md` only when it has its own load condition, never for length alone.
+- Every relative path SKILL.md names resolves against the skill directory or the repository root.
+- State the rule in the present tense. History belongs only in released CHANGELOG sections.
+- One job and at most three modules; broader work becomes a batch ([batch.md](batch.md)).
 
-- `check_conformance.py` warns above **12,000 characters** and fails above **16,000**. Keep the
-  overview, when-to-use guidance, core steps and required rules in SKILL.md; place larger details
-  in `reference/<shard>.md` for on-demand loading.
-- Files over the limit on **2026-07-31** have named exceptions in `check_conformance.py` at their
-  measured sizes. They may shrink but never grow. Each exception has a dated shrink target,
-  warns on every run, appears in `N grandfathered, M chars over target`, and fails after its target
-  date. The original 41,959-character example and change history remain in
-  [CHANGELOG.md](../../../CHANGELOG.md).
-- Every required relative resource must resolve against the skill directory or repository root.
-- Write the current rule in its existing authoritative section. Put version deltas in CHANGELOG,
-  consolidate superseded instructions, and link detailed rules from the SKILL entry. Follow
-  [documentation.md](documentation.md) for semantic preservation and document ownership.
-- Keep one job and at most three modules (P5). Split broader work under [batch.md](batch.md).
+## The Description
 
-## Triggering description, two complementary methods
+The `description` decides activation. It states only trigger conditions, in at most 180 characters.
 
-**A. Required six-lens manual review.** Rewrite the `description` through each lens, saving
-each draft so the change is auditable:
-1. *Gist*, would a stranger know what it does from this line alone?
-2. *Name+desc pairing*, do the name and description reinforce, not repeat?
-3. *False-positive / false-negative*, list 3 queries it SHOULD fire on and 3 it must NOT; does the
-   wording separate them?
-4. *Overfocus*, is it too narrow (misses real variants) or too broad (fires on everything)?
-5. *Human-scan*, readable in one glance, no jargon wall.
-6. *Every word earns its place*, cut anything that does not change when it fires.
+**Six-lens review.** Rewrite it through each lens:
 
-**B. Measured trigger optimization.** Use training queries to propose changes and a separate
-validation split to select the description. Run model and agent work through the installed
-`llmcall` interface and its current policy. A score used to select `best_description` is a
-validation score, even if an optimizer calls that split "held-out". Record it as selection evidence.
+1. *Gist*: would a stranger know what it does from this line alone?
+2. *Name and description*: do they reinforce rather than repeat each other?
+3. *False positives and negatives*: list three queries it must fire on and three it must not; does
+   the wording separate them?
+4. *Focus*: too narrow (misses real variants) or too broad (fires on everything)?
+5. *Scan*: readable at a glance, no jargon wall.
+6. *Every word earns its place*: cut anything that does not change when it fires.
 
-Freeze a separate evaluator-owned final test set before implementation. Keep its queries and
-answers out of the implementation and optimizer prompts. After selecting and freezing the
-description, the evaluator measures that candidate on the untouched final test set. Only this
-independent final score can satisfy G2. If its feedback informs another revision, retire that
-test set from final acceptance and obtain a new untouched evaluator-owned set.
-
-## Output
-
-A SKILL.md candidate, its documented manual pass, training/validation results and the independent
-final G2 measurement when available. Keep all real queries, prompts and evaluation artifacts in
-verified PRIVATE versioned DATA. Training and validation queries can support regression tests;
-the evaluator retains the final test set. A manual pass or selection score alone leaves G2 missing.
+**Measured check.** Run the positive and negative queries through the installed `llmcall` interface
+with its current policy and confirm the skill fires on the first set and not on the second. Keep a
+few queries aside that you did not tune on, and test the final description on them once. Queries
+and results are private; keep them only if someone will rerun them.

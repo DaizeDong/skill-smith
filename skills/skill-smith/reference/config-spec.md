@@ -1,26 +1,28 @@
-# Configuration standard, G8
+# Configuration Standard
+
+Read this when a skill owns per-user settings, or when changing `config.contract.json`.
 
 A source that owns settings declares their lifecycle outside the public tool repository, such as resource
 roots, account preferences or credential references. Shipping an initializer proves that a template
 can be generated. Configured operation requires a separate, measured lifecycle.
 
-## Eight required elements
+## Eight Required Elements
 
 | Element | Requirement |
 |---|---|
-| E1 Schema | Document field names, types, required values and synthetic examples in CONFIG.md or the README. |
+| E1 Schema | Document field names, types, required values and synthetic examples in the settings reference (`skills/<name>/reference/config.md`); field defaults live in the contract. |
 | E2 Discovery | Document the primary configuration environment variable, supported aliases and fallback order. |
 | E3 Initialization and doctor | Generate the template and name missing configuration precisely. An unconfigured doctor must not report READY. |
 | E4 Deterministic templates | Two initializations produce the same nonempty template tree, without author-specific paths or secrets. |
 | E5 Configured A/B switching | After required values are filled, the doctor resolves and validates each selected root. |
 | E6 Private state and secrets | Required runtime records and configuration belong in a verified PRIVATE versioned companion. Selected credentials may be included in its documented PRIVATE backup; credentials never enter the public tool repository. |
-| E7 Documentation | English and Chinese README sections explain initialization, required setup, discovery and switching. |
+| E7 Documentation | The settings reference explains initialization, required setup, discovery and switching. |
 | E8 Storage contract | The main tool repository contains a valid `storage.contract.json` declaring each permitted companion artifact, its consumer or final deliverable, recovery procedure and explicit retention rule. |
 
-Missing or failed elements prevent G8 conformance. Not executed is distinct from passed.
+Missing or failed elements fail `check_config_conformance.py`. Not executed is distinct from passed.
 Functional behavior and live integrations require their own evidence beyond these eight elements.
 
-## Schema, discovery and initialization
+## Schema, Discovery and Initialization
 
 Document the existing native settings schema, its version field, supported entries and each field's purpose.
 A registry filename or a particular version-key spelling is not required.
@@ -64,7 +66,7 @@ Every source has a root `config.contract.json` with integer `schema_version: 1`,
 `repository_kind` of `skill`, `software` or `combined`, a `configuration` of `settings`,
 `runtime-storage-only` or `none`, a nonempty `rationale`, and `documentation` listing existing
 relative source documents. Repository kind controls presentation duties; configuration controls
-G8 applicability. The declaration belongs to the source and must agree with its actual consumers.
+configuration applicability. The declaration belongs to the source and must agree with its actual consumers.
 Missing, unreadable or malformed declarations fail with UNKNOWN applicability and all eight rows.
 A keyword in prose or the absence of a familiar initializer never establishes applicability.
 
@@ -192,8 +194,8 @@ verify tracked contents or remote visibility. Verify effective push destinations
 real credentials; committed credentials remain in history and must themselves be rotated.
 Never echo secret values in reports.
 
-`README.md` needs `## Config`; `README_CN.md` needs `## 配置`. Each section links the schema,
-names the environment variable and fallback order, and shows `init -> fill required values -> doctor`
-plus switching instructions. The scaffolder's `--with-config` option emits a starting template for
-these files. The skill author must implement and verify capability-specific readiness before G8
-and the broader acceptance process can be completed.
+The settings reference names the environment variable and fallback order and shows
+`init -> fill required values -> doctor` plus switching. The README links it in one line. The
+scaffolder's `--with-config` option emits a starting reference and scripts; the skill author still
+implements and verifies capability-specific readiness, and one real use of a configured skill is
+its acceptance.

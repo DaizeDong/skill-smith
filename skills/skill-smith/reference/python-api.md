@@ -1,11 +1,12 @@
-# Python catalog and runtime adapter API
+# Python Catalog and Runtime Adapter API
+
+Read this when changing the `skill_smith` package or one of its consumers.
 
 The `skill_smith` package provides a shared catalog, exact source selection and
 validated runtime descriptors. It is built from `skills/skill-smith/scripts/skill_smith`
-by the root `pyproject.toml`. The package version follows the plugin manifest.
-`bump_version.py` updates the five skill release surfaces; package release
-preparation must also set `project.version` in `pyproject.toml` to the same value.
-The wheel CI rejects a mismatch.
+by the root `pyproject.toml`. Its consumers are claude-codex-memory-sync and
+background-task-core. The package version follows the plugin manifest;
+`bump_version.py` writes `project.version` in the same release commit.
 
 ## Build and dependencies
 
@@ -148,16 +149,9 @@ by this adapter, and raw diagnostics are not copied into catalog records.
 The native result must name the resolved launch cwd. Windows 8.3 spellings of that
 cwd are accepted; a reported junction alias or another directory remains an unexpected scope.
 
-## Validation scope
+## Limits
 
-The package regression tests use generated synthetic files and a stub llmcall
-client. Native cleanup tests use a synthetic Python child and require Windows;
-they never start Codex or a model provider. The package CI builds and independently
-imports the wheel on Linux and Windows, checks its version, and runs the deterministic catalog,
-selection, resource, conversion and injected agent-context contracts. Windows
-package CI requires the native 8.3 alias and junction boundary tests to execute.
-Windows cleanup tests additionally require the reviewed llmcall process runtime.
-
-These checks do not prove a live loader, provider permissions, deployment,
-authentication or persistent workflow recovery. The standalone budget, dedup,
-fleet and acceptance scripts keep their current command-line contracts.
+The package reads caller-supplied sources and returns values; it does not prove a live loader,
+provider permissions, deployment, authentication or persistent workflow recovery. A change to its
+public API is a release (see `repo-layout.md` section 3.1) and is checked by running one real
+consumer.

@@ -1,4 +1,6 @@
-# Source-owned storage contract
+# Source-Owned Storage Contract
+
+Read this when declaring, auditing or retiring companion artifacts.
 
 The source checkout is the deployable tool. Its root `storage.contract.json` is the
 authority for companion paths. The companion README links here and to that file;
@@ -10,7 +12,7 @@ recovery dependencies, and requested final deliverables. Extract useful unique
 code or a result once, then retire its development group. Do not create another
 archive of the same history.
 
-## Contract format
+## Contract Format
 
 Version 1 has `schema_version`, `tool`, `artifacts`, and an optional positive
 `max_bytes` working-data budget, excluding Git administration. Each artifact declares `artifact_id`, `path_pattern`, `purpose`,
@@ -55,7 +57,7 @@ inaccessible paths and links in any existing ancestor are errors. The `bytes` an
 is not claimed when source trees are excluded. Plans cannot retire anything
 outside the declared data roots.
 
-## Runtime discovery and outputs
+## Runtime Discovery and Outputs
 
 `fleet_guards.runtime.companion_resolver` selects the first existing supported DATA candidate in this order:
 `SKILL_SMITH_DATA_DIR`, `SKILL_SMITH_CONFIG`, then a proven sibling
@@ -82,9 +84,9 @@ resolver. It does not inspect the fleet, create files or prove write readiness.
 apply requires reviewed authorization and PyYAML frontmatter validation.
 
 [config.contract.json](../../../config.contract.json) declares Smith as runtime-storage-only:
-G8 validates E8, with E1-E7 not applicable. Profile Sync and operators initialize the four external
+`check_config_conformance.py` validates E8, with E1-E7 not applicable. Profile Sync and operators initialize the four external
 input documents in [Shared runtime configuration inputs](#shared-runtime-configuration-inputs).
-Smith does not create a settings registry. Static G8 conformance does not establish runtime storage
+Smith does not create a settings registry. A static config check does not establish runtime storage
 readiness.
 
 ## Shared CLI
@@ -206,29 +208,7 @@ observation is never a current fleet verdict. Private preservation receipts carr
 the exact recovery location instead of embedding machine-specific archive labels
 in the source contract.
 
-## Legacy generated scratch
-
-The retired scratch entries identify seven narrow regression namespaces at the
-companion root and exact generated-input workspaces at the root and under `data/`.
-They describe historical producer locations; they do not authorize future writes.
-Unmatched names remain undeclared. Only `is40-*` children are covered inside
-`.test-tmp`; other children still require an explicit declaration and review.
-
-Recorded fixture hashes establish provenance for the inputs they name. They do
-not establish that every file beneath the same workspace is generated or unused.
-Before planning removal, prove the lineage of the selected files, retain useful
-unique code and needed real data outside the group, and resolve current acceptance,
-reference and rollback obligations. Pending obligations prohibit apply. Confirm
-that readers and writers are inactive and that no surviving Git administration or
-link depends on the selected paths. A namespace match, old activity observation or
-successful contract validation does not satisfy those checks.
-
-The bounded declaration review uses located producer scripts, recorded input
-receipts and shallow directory metadata. It does not claim a full current tree
-inventory, source-copy comparison or reference closure. Unreviewed scratch remains
-an explicit gap; broaden neither `core` retention nor retired patterns to hide it.
-
-## Shared runtime configuration inputs
+## Shared Runtime Configuration Inputs
 
 These four exact paths are operator-maintained private configuration inputs.
 Keep them as `core` while configured consumers reference them; consumers read
