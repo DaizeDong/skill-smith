@@ -83,6 +83,16 @@ a name in it. DATA lives only in a private companion resolved from outside the r
 fail when it is missing, and public examples are generated synthetic records. Rejected alternative:
 an in-repository fallback for convenience, which is exactly how real data leaked before.
 
+### Configuration Is Defined Before It Is Filled
+
+Documenting configuration as the owner's files happened to look made every other user copy one
+person's complex, inconsistent layout, and let a skill quietly write back into its own settings. Each
+skill declares the configuration it accepts in one JSON schema derived from its capabilities, with
+defaults only where the product can safely choose; CONFIG.md and the loader are generated from that
+schema, real configs move to it through versioned migrations, and only the owner writes config while
+anything the skill learns is DATA. Rejected alternative: describing the files that exist, which turns
+an accident of one installation into the contract.
+
 ### Printouts, Not New Gates
 
 Each added gate slowed every change while its failures were mostly noise; the privacy hooks are the
@@ -93,7 +103,8 @@ suites added to keep documents current.
 ### Provenance Only Where It Belongs
 
 The skill-smith mark links a repository to its maker's account, so it appears only in repositories
-on that account; repositories on other accounts never mention skill-smith. Rejected alternative:
+on that account that the owner's attribution list names, and an unreadable list removes it rather
+than guessing; repositories on other accounts never mention skill-smith. Rejected alternative:
 marking every repository built with it.
 
 ### Delegate Existing Engines
