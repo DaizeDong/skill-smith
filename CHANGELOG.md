@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [2.0.0] - 2026-12-02
+
+- Every skill repository has a PHILOSOPHY.md: what the skill optimizes for, what it will not trade away, its boundaries, and each principle with its reason and rejected alternative. skill-smith's own is restored.
+- The scaffold selects files from the artifact catalog (`assets/catalog.json`) by a short profile: `scaffold_skill.py --questions` prints the questions, `--profile answers.json` writes the required files plus the optional documents whose content exists now (README_CN card, ROADMAP, CONTRIBUTING) and records the rest as pending in `profile.json`. It stops when the profile states no real tradeoff. `--with-config` and `--chinese` are replaced by the `configuration` and `chinese_facing` answers.
+- `check_conformance.py` checks that PHILOSOPHY.md exists and that each selected document meets its catalog contract, and no longer warns about ROADMAP, CONTRIBUTING, CONFIG or DATA documents.
+- `bump_version.py --done R1,R2` removes shipped ROADMAP items (and the file, its profile entry and README link when none remain), and prints commits under `skills/` since the last tag, documents whose watched paths changed without them, open ROADMAP items and the SECURITY.md route to confirm.
+- `repo-layout.md` is rewritten around selection: required, fact-driven and optional artifacts, each with its signal, content, owner process and retire condition.
+
 ## [1.0.0] - 2026-12-01
 
 Changes since `7c53406`; earlier history is in git.
