@@ -160,7 +160,7 @@ class Skill:
     """The skill's declarations: config.schema.json, its storage rows and migrations.json."""
 
     def __init__(self, start):
-        here = Path(os.path.abspath(start))
+        here = Path(os.path.realpath(start))
         here = here if here.is_dir() else here.parent
         repo = next((p for p in (here, *here.parents) if (p / "config.schema.json").is_file()), None)
         if repo is None:
