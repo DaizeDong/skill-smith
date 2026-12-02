@@ -28,7 +28,8 @@ one root keyword, `x-config`, whose shape is [descriptor.schema.json](../assets/
 `schema_version`, `skill`, `discovery` (`<SKILL>_CONFIG`, `<skill>-config`), `documents`, `assets`,
 `secrets`, `env`, `checks` and `commands`. `commands.cli` names `skills/<dir>/scripts/config_cli.py`; `<dir>` is the
 skill directory that holds the loader and `config/migrations.json`, which in a multi-skill plugin is
-the entry skill's directory rather than the plugin name. A worked example is skill-smith's own
+the entry skill's directory rather than the plugin name. A root-skill repository (SKILL.md at the
+repository root) keeps the loader, CLI and `config/migrations.json` under `skills/<skill>/`. A worked example is skill-smith's own
 [config.schema.json](../../../config.schema.json).
 
 The schema never repeats a path: each document, asset and `artifact:` secret source names its

@@ -195,8 +195,11 @@ def problems(root):
     cli = x.get("commands", {}).get("cli")
     if cli is None and not os.path.isfile(os.path.join(root, "skills", x["skill"], "SKILL.md")):
         out.append("x-config/commands/cli is required when skills/%s/ is not the skill directory" % x["skill"])
-    elif cli and not os.path.isfile(os.path.join(root, os.path.dirname(os.path.dirname(cli)), "SKILL.md")):
-        out.append("x-config/commands/cli must sit in a skill directory: skills/<dir>/scripts/config_cli.py with skills/<dir>/SKILL.md")
+    elif cli and not (os.path.isfile(os.path.join(root, os.path.dirname(os.path.dirname(cli)), "SKILL.md"))
+                      or (cli == "skills/%s/scripts/config_cli.py" % x["skill"]
+                          and os.path.isfile(os.path.join(root, "SKILL.md")))):
+        out.append("x-config/commands/cli must sit in a skill directory: skills/<dir>/scripts/config_cli.py with "
+                   "skills/<dir>/SKILL.md, or skills/<skill>/scripts/config_cli.py with SKILL.md at the root")
     for spec in x.get("checks", []):
         if not os.path.isfile(os.path.join(root, spec.rsplit(":", 1)[0])):
             out.append("check %s: file not found" % spec)
