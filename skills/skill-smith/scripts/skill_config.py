@@ -18,6 +18,7 @@ Requires jsonschema>=4.17 and the fleet_guards package.
 import copy
 import importlib.util
 import json
+import math
 import os
 import re
 import types
@@ -27,6 +28,9 @@ LOADER_VERSION = 1
 STAMP = ".skill-config.json"
 MARKER = ".companion"
 EXIT_SCHEDULED = 75
+
+
+UNREADABLE_STAMP = {"skill": None}  # identity-compared sentinel: the stamp file exists but is not a JSON object
 
 
 class ConfigProblem(Exception):
@@ -133,9 +137,11 @@ def parse_text(text, node):
         return int(text)
     if want == "number":
         try:
-            return float(text) if not re.fullmatch(r"-?[0-9]+", text.strip()) else int(text)
+            value = float(text) if not re.fullmatch(r"-?[0-9]+", text.strip()) else int(text)
         except ValueError:
-            pass
+            value = None
+        if value is not None and math.isfinite(value):
+            return value
     if want == "boolean" and text.strip().lower() in ("true", "false", "1", "0"):
         return text.strip().lower() in ("true", "1")
     if want in ("array", "object"):
@@ -319,8 +325,8 @@ class Skill:
         try:
             value = _json(path)
         except (OSError, ValueError):
-            return {"skill": None}
-        return value if isinstance(value, dict) else {"skill": None}
+            return UNREADABLE_STAMP
+        return value if isinstance(value, dict) else UNREADABLE_STAMP
 
     def legacy_markers(self):
         return [m for t in self.migrations for m in t.get("legacy_markers", [])]
@@ -332,6 +338,8 @@ class Skill:
         """(state, detail): wrong-skill, current, behind, ahead, legacy, empty or unrecognized."""
         root = Path(root)
         stamp = self.stamp(root)
+        if stamp is UNREADABLE_STAMP:
+            return "unrecognized", "the stamp is not a JSON object"
         if stamp is not None:
             if stamp.get("skill") != self.name:
                 return "wrong-skill", "the stamp names another skill"

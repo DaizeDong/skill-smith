@@ -8,11 +8,13 @@
   config-documents, config-fields, config-assets, config-secrets, config-env and config-versions,
   from the schema, the storage rows and migrations.json. Prose outside the markers is kept.
 - The README Documentation list links CONFIG.md exactly when it exists.
+- `catalog` in skill-smith's own reference/repo-layout.md section 2: one index row per entry of
+  assets/catalog/catalog.json.
 
 A legacy `profile.json` selection record is renamed to `.skill-profile.json` first.
 
 Usage:
-  python render_docs.py <repo> [--check] [--only badges|config]
+  python render_docs.py <repo> [--check] [--only badges|config|catalog]
 
 --check writes nothing and exits 1 when a block differs. Stdlib, plus this skill's own config
 loader for the attribution list.
@@ -357,6 +359,29 @@ def with_doc_link(text, present):
     return text
 
 
+# --- the artifact catalog index -------------------------------------------------------------------
+LAYOUT = "skills/skill-smith/reference/repo-layout.md"
+KINDS = {"required": "Required", "fact": "Fact-driven", "derived": "Derived", "optional": "Optional",
+         "companion": "Companion"}
+
+
+def catalog_table():
+    """The repo-layout.md section 2 index, one row per catalog.json entry."""
+    rows = ["| Artifact | Kind | Signal | Pending Until | Watched Paths |", "|---|---|---|---|---|"]
+    for entry in artifact_catalog.load_catalog():
+        ask = entry.get("ask") or {}
+        if entry["kind"] == "derived":
+            signal = "Follows `%s`" % entry["from"]
+        elif ask:
+            signal = cell(ask["question"])
+        else:
+            signal = {"required": "Always", "companion": "Lives in the companion"}.get(entry["kind"], "The fact holds in code")
+        rows.append("| %s | %s | %s | %s | %s |" % (
+            ", ".join("`%s`" % p for p in artifact_catalog.paths_of(entry)), KINDS[entry["kind"]], signal,
+            cell(entry.get("until")), ", ".join("`%s`" % w for w in entry.get("watch") or [])))
+    return "\n".join(rows)
+
+
 # --- the command ------------------------------------------------------------------------------------
 def planned(root, only=None, version=None, decision=None):
     """[(relpath, old text or None, new text)] for every Derived file that would change."""
@@ -378,14 +403,20 @@ def planned(root, only=None, version=None, decision=None):
         new = render_config(root, old)
         if new != old:
             edits.append(("CONFIG.md", old, new))
+    if only in (None, "catalog"):
+        old = read(os.path.join(root, LAYOUT))
+        if old is not None and "<!-- generated:catalog -->" in old:
+            new = put_block(old, "catalog", catalog_table())
+            if new != old:
+                edits.append((LAYOUT, old, new))
     return edits
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Render the Derived README badges and CONFIG.md blocks.")
+    ap = argparse.ArgumentParser(description="Render the Derived README badges, CONFIG.md and catalog blocks.")
     ap.add_argument("repo")
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--only", choices=("badges", "config"))
+    ap.add_argument("--only", choices=("badges", "config", "catalog"))
     a = ap.parse_args(argv)
     root = os.path.abspath(os.path.expanduser(a.repo))
     if not a.check:

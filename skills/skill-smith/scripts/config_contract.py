@@ -145,6 +145,9 @@ def _migrations(skill, root, out):
             out.append("migrations.json %d->%d: kind identity or transform, with a summary" % (t["from"], t["to"]))
         if t.get("module") and not os.path.isfile(os.path.join(root, "skills", skill.name, "config", "migrations", t["module"])):
             out.append("migrations.json %d->%d: module %s is missing" % (t["from"], t["to"], t["module"]))
+        if t.get("kind") == "transform" and not t.get("module") and not t.get("default_changes"):
+            out.append("migrations.json %d->%d: a transform with neither module nor default_changes changes "
+                       "nothing; declare it kind identity" % (t["from"], t["to"]))
         for dc in t.get("default_changes", []):
             if dc.get("existing") not in ("keep", "inherit"):
                 out.append("migrations.json %d->%d: default change needs existing keep or inherit" % (t["from"], t["to"]))

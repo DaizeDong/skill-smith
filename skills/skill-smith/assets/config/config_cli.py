@@ -275,8 +275,45 @@ def leaves(value, prefix=()):
         yield prefix, value
 
 
-def masked(parts):
-    return "/" + "/".join("*" if isinstance(p, int) else str(p) for p in parts)
+def static_names(skill, chain):
+    """Names a report may print: schema property names and the segments of declared retire entries."""
+    names = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("properties"), dict):
+                names.update(node["properties"])
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(skill.schema)
+    for t in chain:
+        for entry in t.get("retire", []):
+            names.update(s for s in entry.rpartition("#")[2].split("/") if s)
+    return names
+
+
+def masked(parts, names):
+    """A pointer with collection indexes and every key that is not a static name shown as `*`."""
+    return "/" + "/".join(str(p) if isinstance(p, str) and p in names else "*" for p in parts)
+
+
+def shown_path(skill, rel):
+    """A companion path as the report prints it: a collection item becomes its `*` pattern."""
+    for doc in skill.documents():
+        if skill.is_collection(doc) and sc.pattern_regex(skill.doc_pattern(doc)).match(rel):
+            return skill.doc_pattern(doc)
+    return rel
+
+
+def shown_paths(skill, rels):
+    counts = {}
+    for rel in rels:
+        key = shown_path(skill, rel)
+        counts[key] = counts.get(key, 0) + 1
+    return ["%s (%d files)" % (k, n) if "*" in k else k for k, n in sorted(counts.items())]
 
 
 def read_tree(root, paths):
@@ -345,11 +382,11 @@ def plan(skill, root, args):
     removes = sorted(p for p in original if p not in tree)
     retired = {r for t in chain for r in t.get("retire", [])}
     result_values = {json.dumps(v) for f in tree.values() for _, v in leaves(f)}
-    unmatched = []
+    unmatched, names = [], static_names(skill, chain)
     for rel in sources:
         if rel in original and rel in removes and not isinstance(original[rel], str):
             for parts, value in leaves(original[rel]):
-                shown = masked(parts)
+                shown = masked(parts, names)
                 if shown in retired or "%s#%s" % (rel, shown) in retired:
                     continue
                 if json.dumps(value) not in result_values:
@@ -379,10 +416,10 @@ def cmd_migrate(skill, args):
         return 0
     out("companion %s (%s) is %s" % (root, source, state))
     out("transitions: " + ", ".join("%d->%d %s" % (t["from"], t["to"], t["kind"]) for t in p["chain"]))
-    for rel in sorted(p["writes"]):
+    for rel in shown_paths(skill, p["writes"]):
         out("  write  %s" % rel)
     out("  write  %s (stamp, schema %d)" % (sc.STAMP, skill.version))
-    for rel in p["removes"]:
+    for rel in shown_paths(skill, p["removes"]):
         out("  remove %s" % rel)
     for m in p["moves"]:
         out("  move   %s -> %s" % (m["from"], m["to"]))
@@ -408,7 +445,7 @@ def cmd_migrate(skill, args):
     refused = [r for r in existing if git(root, "ls-files", "--error-unmatch", "--", r, check=False).returncode]
     dirty = git(root, "status", "--porcelain", "--", *existing).stdout.strip() if existing else ""
     if refused or dirty:
-        for r in refused:
+        for r in shown_paths(skill, refused):
             out("REFUSED: %s is untracked or ignored; commit or delete it, then rerun" % r)
         if dirty:
             out("REFUSED: uncommitted changes in the planned paths; commit them, then rerun")

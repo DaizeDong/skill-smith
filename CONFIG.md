@@ -73,5 +73,5 @@ No runtime variables beyond the field overrides above.
 ## Versions
 
 <!-- generated:config-versions -->
-- Schema 1 (transform): Adopt config.schema.json; the fleet check reads settings /fleet instead of built-in paths, and the provenance mark follows settings /attribution/repos.
+- Schema 1 (identity): Adopt config.schema.json; the fleet check reads settings /fleet instead of built-in paths, and the provenance mark follows settings /attribution/repos.
 <!-- /generated:config-versions -->

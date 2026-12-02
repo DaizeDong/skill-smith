@@ -58,9 +58,59 @@ markers, or an Operating container of Record sections (CHANGELOG).
 Each entry gives **When** (the signal that calls for it), **Content** (what makes it real),
 **Owner** (the step, role and action that keep it current), **Stale** (a cheap printed signal) and
 **Retire** (when it goes). "Change author" is whoever makes the change; "release author" is whoever
-runs `bump_version.py`. This section and [catalog.json](../assets/catalog/catalog.json) list the same
-artifacts; until a renderer generates this section from the catalog, a commit that adds, removes or
-renames an artifact in either edits both.
+runs `bump_version.py`. [catalog.json](../assets/catalog/catalog.json) is the home of the artifact
+list: the index below is a Derived block that `render_docs.py` writes from it, so an artifact is
+added, removed or renamed in the catalog and the index is rerendered. The contracts after the index
+are Operating prose for the entries it lists.
+
+<!-- generated:catalog -->
+| Artifact | Kind | Signal | Pending Until | Watched Paths |
+|---|---|---|---|---|
+| `PHILOSOPHY.md` | Required | Always |  | `skills/*/SKILL.md` |
+| `README.md` | Required | Always |  | `.claude-plugin/plugin.json`, `skills/*/SKILL.md` |
+| `CHANGELOG.md` | Required | Always |  |  |
+| `LICENSE` | Required | Always |  |  |
+| `.gitignore` | Required | Always |  |  |
+| `.githooks/pre-commit`, `.githooks/pre-push` | Required | Always |  |  |
+| `.dataclass.json` | Required | Always |  |  |
+| `.claude-plugin/plugin.json` | Required | Always |  |  |
+| `skills/*/SKILL.md` | Required | Always |  |  |
+| `config.schema.json` | Fact-driven | Which settings, assets and secrets does code read now? An object in the field template (scaffold_skill.py --questions), a short reason when settings are planned, or false. |  |  |
+| `skills/*/config/migrations.json` | Fact-driven | The fact holds in code |  | `config.schema.json` |
+| `skills/*/config/migrations/` | Fact-driven | The fact holds in code |  |  |
+| `storage.contract.json` | Fact-driven | Does a real run write output that must be kept? |  |  |
+| `*.example` | Fact-driven | The fact holds in code |  |  |
+| `automation/tasks.json` | Fact-driven | Does it run on a schedule or keep a resident process? |  |  |
+| `pyproject.toml`, `requirements.txt`, `package.json` | Fact-driven | The fact holds in code |  |  |
+| `.mcp.json`, `hooks/hooks.json`, `commands/`, `agents/` | Fact-driven | Does the plugin ship an MCP server, hook, slash command or agent? |  |  |
+| `skills/*/reference/sources.md` | Fact-driven | Does the skill advise on external facts (prices, programs, rules, APIs)? |  |  |
+| `skills/*/reference/`, `skills/*/scripts/`, `skills/*/assets/`, `tools/` | Fact-driven | The fact holds in code |  |  |
+| `.github/workflows/*.yml` | Fact-driven | The fact holds in code |  |  |
+| `CITATION.cff` | Fact-driven | The fact holds in code |  |  |
+| `.pii-allow` | Fact-driven | The fact holds in code |  |  |
+| `.skill-profile.json` | Fact-driven | The fact holds in code |  |  |
+| `CONFIG.md` | Derived | Follows `config.schema.json` |  | `config.schema.json`, `skills/*/config/migrations.json` |
+| `skills/*/scripts/skill_config.py`, `skills/*/scripts/config_cli.py` | Derived | Follows `config.schema.json` |  |  |
+| `README_CN.md` | Optional | Has the owner marked the repo Chinese-facing because Chinese-speaking users install and read it? |  | `README.md` |
+| `ROADMAP.md` | Optional | List committed public work a user would wait for, each with intent and done check (empty if none). |  |  |
+| `DATA.md` | Optional | Must users initialize, relocate or inspect the companion, or does retention matter? | the first writer and its storage contract exist | `storage.contract.json` |
+| `docs/setup.md` | Optional | Does setup need external accounts or several manual steps? | setup has been exercised once in a real run |  |
+| `docs/operations.md` | Optional | Will a human pause, recover or rerun a scheduled pipeline? | the first manual rerun or recovery is exercised | `automation/tasks.json` |
+| `docs/upgrade.md` | Optional | The fact holds in code |  |  |
+| `docs/troubleshooting.md` | Optional | The fact holds in code |  |  |
+| `docs/architecture.md` | Optional | Is it a multi-component pipeline, or will it accept outside changes? | the components exist in code |  |
+| `docs/faq.md` | Optional | The fact holds in code |  |  |
+| `docs/diagrams/` | Optional | The fact holds in code |  |  |
+| `CONTRIBUTING.md` | Optional | Is the repo open to outside changes? |  | `tools/`, `pyproject.toml`, `requirements.txt`, `package.json` |
+| `SECURITY.md` | Optional | Will it store credentials, payment data or account sessions, with a real reporting route? | credential storage is implemented and the reporting route is confirmed |  |
+| `examples/` | Optional | Do users need to see an input or output shape? | the shape exists and tools/make_fixtures.py generates it |  |
+| `docs/decisions/` | Optional | The fact holds in code |  |  |
+| `docs/evidence/` | Optional | The fact holds in code |  |  |
+| `.companion` | Companion | Lives in the companion |  |  |
+| `.skill-config.json` | Companion | Lives in the companion |  |  |
+| `config/` | Companion | Lives in the companion |  |  |
+| `secrets/README.md` | Companion | Lives in the companion |  |  |
+<!-- /generated:catalog -->
 
 ### 2.1 Required in Every Repository
 

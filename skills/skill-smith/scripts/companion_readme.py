@@ -68,9 +68,16 @@ def config_rows(main):
         row = skill.rows[spec["artifact"]]
         used.add(spec["artifact"])
         node = skill.resolve(skill.schema["properties"][doc])
-        need = "optional" if node.get("x-optional") else ("required values" if doc in required else "defaults apply")
+        collection = skill.is_collection(doc)
+        if node.get("x-optional"):
+            need = "optional"
+        elif collection and skill.doc_schema(doc).get("required"):
+            need = "required values per item"
+        else:
+            need = "required values" if doc in required else "defaults apply"
         rows.append("| `%s` | %s | %s | `%s set %s ...` |" % (row["path_pattern"], cell(row["purpose"]), need,
-                                                           os.path.basename(x.get("commands", {}).get("cli", "config_cli.py")), doc))
+                                                           os.path.basename(x.get("commands", {}).get("cli", "config_cli.py")),
+                                                           "%s:<key>" % doc if collection else doc))
     for aid, spec in x.get("assets", {}).items():
         used.add(spec["artifact"])
         rows.append("| `%s` | %s | %s | write the file |" % (skill.rows[spec["artifact"]]["path_pattern"],

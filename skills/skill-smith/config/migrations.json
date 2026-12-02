@@ -1,7 +1,7 @@
 {
   "transitions": [
     {
-      "from": 0, "to": 1, "kind": "transform",
+      "from": 0, "to": 1, "kind": "identity",
       "summary": "Adopt config.schema.json; the fleet check reads settings /fleet instead of built-in paths, and the provenance mark follows settings /attribution/repos",
       "legacy_markers": ["data/fleet-check-status.json"]
     }
