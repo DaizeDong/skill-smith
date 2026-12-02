@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [3.0.0] - 2026-12-02
+
+- Configuration is defined up front in a skill's `config.schema.json` (JSON Schema 2020-12 with an `x-config` descriptor), replacing `config.contract.json` and the Markdown settings reference. Real configs reach it through `skills/<name>/config/migrations.json`.
+- Config-bearing skills vendor a generated read-only loader (`skill_config.py`) and an owner CLI (`config_cli.py` with `where`, `init`, `set`, `unset`, `show`, `doctor`, `migrate`). Diagnostics never print values; migrations print a plan by default and stage with git without committing.
+- `render_docs.py` generates CONFIG.md, the README badge row and the CONFIG.md link; `companion_readme.py` renders badges plus Configuration, Layout and Tasks blocks from declarations.
+- The selection record is `.skill-profile.json` (shape in `assets/catalog/skill-profile.schema.json`); `render_docs.py` renames a legacy `profile.json` record. The catalog moved to `assets/catalog/catalog.json` and gained badge rules.
+- The scaffold takes the settings code reads as a `configuration` object and writes the schema, migrations, storage rows, loader, CLI, CONFIG.md and synthetic `<file>.example` fixtures; otherwise it records the decision as `none` or `pending`.
+- `check_conformance.py` reports schema validity, the vendored loader, example fixtures and Derived-block drift; `check_config_conformance.py` reports five rows and offers `--inventory`. `bump_version.py` prints config schema changes and re-renders the Version and Config Schema badges.
+- skill-smith's own settings live in its companion: `fleet_check.py` and `budget_check.py` read settings `/fleet` (no built-in code root; the check exits 75 without it), and the provenance mark follows settings `/attribution/repos`.
+
 ## [2.0.0] - 2026-12-02
 
 - Every skill repository has a PHILOSOPHY.md: what the skill optimizes for, what it will not trade away, its boundaries, and each principle with its reason and rejected alternative. skill-smith's own is restored.
