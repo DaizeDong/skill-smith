@@ -194,13 +194,14 @@ def _skill(root):
     return module.Skill(os.path.join(root, SCHEMA))
 
 
-def type_text(node):
+def type_text(node, skill=None):
     t = node.get("type")
     text = " or ".join(t) if isinstance(t, list) else (t or "any")
     if "enum" in node:
         text += ": " + ", ".join("`%s`" % json.dumps(v) for v in node["enum"])
     if t == "array" and isinstance(node.get("items"), dict):
-        inner = node["items"].get("type") or "object"
+        items = skill.resolve(node["items"]) if skill else node["items"]
+        inner = items.get("type") or "object"
         text = "array of %s" % (inner if isinstance(inner, str) else " or ".join(inner))
     return text
 
@@ -278,7 +279,7 @@ def config_blocks(root):
             override = ", ".join("`%s`" % node[k] for k in ("x-env", "x-cli") if node.get(k))
             path_kind = " Path: %s." % node["x-path"] if node.get("x-path") else ""
             table.append("| `%s` | %s | %s | %s | %s | %s |" % (
-                pointer, cell(type_text(node)), cell(default), node.get("x-scope", ""), override,
+                pointer, cell(type_text(node, skill)), cell(default), node.get("x-scope", ""), override,
                 cell(node.get("description", "") + path_kind)))
             extra = []
             if node.get("x-doc"):
