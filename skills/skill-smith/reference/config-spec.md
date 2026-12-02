@@ -26,7 +26,9 @@ The schema and the storage contract are joined only by artifact id.
 root validates the **effective view**: the view after overrides and defaults. Skill facts sit under
 one root keyword, `x-config`, whose shape is [descriptor.schema.json](../assets/config/descriptor.schema.json):
 `schema_version`, `skill`, `discovery` (`<SKILL>_CONFIG`, `<skill>-config`), `documents`, `assets`,
-`secrets`, `env`, `checks` and `commands`. A worked example is skill-smith's own
+`secrets`, `env`, `checks` and `commands`. `commands.cli` names `skills/<dir>/scripts/config_cli.py`; `<dir>` is the
+skill directory that holds the loader and `config/migrations.json`, which in a multi-skill plugin is
+the entry skill's directory rather than the plugin name. A worked example is skill-smith's own
 [config.schema.json](../../../config.schema.json).
 
 The schema never repeats a path: each document, asset and `artifact:` secret source names its
@@ -100,7 +102,7 @@ Diagnostics name the document, pointer (dynamic segments as `*`), keyword and ty
 
 ## 3. Runtime Loader
 
-`skills/<name>/scripts/skill_config.py` (read-only) and `config_cli.py` (owner verbs `where`,
+`skills/<dir>/scripts/skill_config.py` (read-only) and `config_cli.py` (owner verbs `where`,
 `init`, `set`, `unset`, `show`, `doctor`, `migrate`) are Derived copies of
 [assets/config](../assets/config/) under the header `generated: skill-config loader v<N>`. Skills
 call `load_config(__file__, cli=vars(args))` with `argparse.SUPPRESS` defaults, then `cfg.get`,

@@ -356,7 +356,7 @@ def plan(skill, root, args):
     conflicts, moves, env_set = [], [], []
     for t in chain:
         if t["kind"] == "transform" and t.get("module"):
-            path = skill.repo / "skills" / skill.name / "config" / "migrations" / t["module"]
+            path = skill.repo / skill.skill_dir / "config" / "migrations" / t["module"]
             spec = importlib.util.spec_from_file_location("_migration_%d" % t["to"], path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)

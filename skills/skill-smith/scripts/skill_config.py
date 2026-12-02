@@ -193,14 +193,16 @@ class Skill:
         self.version = self.x["schema_version"]
         contract = _json(repo / "storage.contract.json")
         self.rows = {a["artifact_id"]: a for a in contract.get("artifacts", [])}
-        migrations = repo / "skills" / self.name / "config" / "migrations.json"
+        cli_rel = self.x.get("commands", {}).get("cli") or "skills/%s/scripts/config_cli.py" % self.name
+        self.skill_dir = Path(cli_rel).parent.parent  # skills/<dir>; a multi-skill plugin names its entry dir
+        migrations = repo / self.skill_dir / "config" / "migrations.json"
         self.migrations = _json(migrations)["transitions"] if migrations.is_file() else []
         try:
             self.release = "v" + _json(repo / ".claude-plugin" / "plugin.json")["version"]
         except (OSError, ValueError, KeyError):
             self.release = None
         self.stored = strip_required(self.schema)
-        self.cli = "python %s" % (Path("skills") / self.name / "scripts" / "config_cli.py").as_posix()
+        self.cli = "python %s" % Path(cli_rel).as_posix()
 
     # --- schema navigation --------------------------------------------------------------------
     def resolve(self, node):

@@ -104,8 +104,8 @@ def render_blocks(main, companion, rows):
     m_owner, m_repo = render_docs.origin(main)
     blocks = {"badges": render_docs.companion_badges(main, companion)}
     conf, used = config_rows(main)
-    cli = "skills/%s/scripts/config_cli.py" % (m_repo or main_name)
     if conf:
+        cli = render_docs._skill(main).cli[len("python "):]
         blocks["companion-configuration"] = "\n".join(
             ["## Configuration", "", "Declared by `config.schema.json` in %s; `python %s doctor` reports what is present "
              "and ready." % (m_repo or main_name, cli), "",

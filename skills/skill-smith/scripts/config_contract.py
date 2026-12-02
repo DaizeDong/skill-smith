@@ -132,9 +132,9 @@ def _rows(skill, out):
 
 
 def _migrations(skill, root, out):
-    path = os.path.join(root, "skills", skill.name, "config", "migrations.json")
-    if not os.path.isfile(path):
-        out.append("skills/%s/config/migrations.json is missing" % skill.name)
+    rel = (skill.skill_dir / "config" / "migrations.json").as_posix()
+    if not os.path.isfile(os.path.join(root, rel)):
+        out.append("%s is missing" % rel)
         return
     expected = 0
     for t in skill.migrations:
@@ -143,7 +143,7 @@ def _migrations(skill, root, out):
             return
         if t.get("kind") not in ("identity", "transform") or not str(t.get("summary", "")).strip():
             out.append("migrations.json %d->%d: kind identity or transform, with a summary" % (t["from"], t["to"]))
-        if t.get("module") and not os.path.isfile(os.path.join(root, "skills", skill.name, "config", "migrations", t["module"])):
+        if t.get("module") and not os.path.isfile(os.path.join(root, skill.skill_dir, "config", "migrations", t["module"])):
             out.append("migrations.json %d->%d: module %s is missing" % (t["from"], t["to"], t["module"]))
         if t.get("kind") == "transform" and not t.get("module") and not t.get("default_changes"):
             out.append("migrations.json %d->%d: a transform with neither module nor default_changes changes "
@@ -192,8 +192,11 @@ def problems(root):
         with open(plugin, encoding="utf-8") as f:
             if json.load(f).get("name") != x["skill"]:
                 out.append("x-config/skill differs from plugin.json name")
-    if x.get("commands", {}).get("cli") not in (None, "skills/%s/scripts/config_cli.py" % x["skill"]):
-        out.append("x-config/commands/cli must be skills/%s/scripts/config_cli.py" % x["skill"])
+    cli = x.get("commands", {}).get("cli")
+    if cli is None and not os.path.isfile(os.path.join(root, "skills", x["skill"], "SKILL.md")):
+        out.append("x-config/commands/cli is required when skills/%s/ is not the skill directory" % x["skill"])
+    elif cli and not os.path.isfile(os.path.join(root, os.path.dirname(os.path.dirname(cli)), "SKILL.md")):
+        out.append("x-config/commands/cli must sit in a skill directory: skills/<dir>/scripts/config_cli.py with skills/<dir>/SKILL.md")
     for spec in x.get("checks", []):
         if not os.path.isfile(os.path.join(root, spec.rsplit(":", 1)[0])):
             out.append("check %s: file not found" % spec)

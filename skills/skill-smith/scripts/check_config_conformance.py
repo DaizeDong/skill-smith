@@ -80,12 +80,19 @@ def applicability(root, schema):
     return "FAIL", "no config.schema.json and no recorded configuration decision in %s" % artifact_catalog.PROFILE
 
 
+def skill_dir(root, skill_name):
+    """skills/<dir> holding the vendored loader: the directory of x-config commands.cli, else skills/<skill>."""
+    schema = render_docs.load_json(os.path.join(root, "config.schema.json")) or {}
+    cli = schema.get("x-config", {}).get("commands", {}).get("cli")
+    return os.path.dirname(os.path.dirname(cli)) if cli else os.path.join("skills", skill_name)
+
+
 def loader_current(root, skill_name):
     stale = []
     for name in VENDORED:
         with open(os.path.join(ASSETS, name), encoding="utf-8") as f:
             want = f.read()
-        have = render_docs.read(os.path.join(root, "skills", skill_name, "scripts", name))
+        have = render_docs.read(os.path.join(root, skill_dir(root, skill_name), "scripts", name))
         if have != want:
             stale.append(name if have is not None else name + " (absent)")
     return stale

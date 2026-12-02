@@ -217,7 +217,8 @@ def schema_notes(root, last_tag):
     old = json.loads(before_text)["x-config"]["schema_version"] if before_text else 0
     new = now["x-config"]["schema_version"]
     print("Config schema changed since %s: version %d -> %d (state it in the notes)." % (last_tag or "the start", old, new))
-    path = os.path.join(root, "skills", now["x-config"]["skill"], "config", "migrations.json")
+    cli = now["x-config"].get("commands", {}).get("cli") or "skills/%s/scripts/config_cli.py" % now["x-config"]["skill"]
+    path = os.path.join(root, os.path.dirname(os.path.dirname(cli)), "config", "migrations.json")
     for t in (render_docs.load_json(path) or {}).get("transitions", []):
         if t["to"] > old:
             print("  %d->%d %s: %s" % (t["from"], t["to"], t["kind"], t["summary"]))
