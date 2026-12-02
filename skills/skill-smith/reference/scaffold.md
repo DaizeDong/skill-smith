@@ -5,7 +5,7 @@ Run `python scripts/dedup_check.py` first (Step 1). High overlap routes to `self
 ## Profile
 
 `python scripts/scaffold_skill.py --questions` prints the profile questions from
-`assets/catalog.json`. Answer what the research notes settle and ask the author the rest, in one
+`assets/catalog/catalog.json` and the configuration field template. Answer what the research notes settle and ask the author the rest, in one
 round. Write the answers to a transient file:
 
 ```json
@@ -16,14 +16,21 @@ round. Write the answers to a transient file:
     "boundaries": "What it does not do, and where those requests go.",
     "principles": [{"rule": "The imperative", "why": "The reason it holds", "rejects": "The alternative it rules out and why"}]
   },
-  "answers": {"configuration": true, "chinese_facing": false, "external_accounts": "setup needs a provider API key",
+  "answers": {"configuration": {"documents": {"settings": {"required": ["push"], "properties": {"push": {
+                  "type": "object", "additionalProperties": false, "required": ["channel"], "description": "Where cards go.",
+                  "properties": {"channel": {"type": "string", "x-scope": "per-user", "examples": ["general"],
+                                             "description": "Channel that receives cards."}}}}}}},
+              "chinese_facing": false, "external_accounts": "setup needs a provider API key",
               "roadmap": [{"intent": "Planned behavior.", "done": "the real check that closes it"}]}
 }
 ```
 
 `philosophy` needs at least one real tradeoff; without one the scaffold stops, and you ask the
 author rather than inventing principles. An answer may be `true` or a short neutral reason, which
-becomes the `why` in `profile.json`; it names no account or tool. An answer that calls for a
+becomes the `why` in `.skill-profile.json`; it names no account or tool. `configuration` is an
+object with the settings code reads now (`documents`, plus `assets`, `secrets`, `env`, `defs` and
+`checks` as needed; see the scaffold docstring), a short reason when settings are planned (recorded
+as `pending`), or false (recorded as `none`). An answer that calls for a
 document the scaffold can neither write nor record as pending (such as a `roadmap` that is not a
 list of items with `intent` and `done`) stops the scaffold with the reason.
 
@@ -44,16 +51,19 @@ It writes:
   (audited empty until a writer exists), `.claude-plugin/plugin.json` at 0.1.0, and
   `skills/<name>/SKILL.md` with the principles as invariants linking PHILOSOPHY.md.
 - **Optional documents whose content exists now:** a README_CN card, ROADMAP.md with the committed
-  items, CONTRIBUTING.md. Each is recorded under `selected` in `profile.json`.
+  items, CONTRIBUTING.md. Each is recorded under `selected` in `.skill-profile.json`.
 - **Pending:** optional documents whose input is missing (setup guide, DATA.md, SECURITY.md and
   others), recorded under `pending` with their `until` condition. The change that produces that
   event writes the document and moves the entry.
-- **Configuration:** a `configuration` answer adds `config.contract.json`, `storage.contract.json`,
-  the generic `init_config.py`, `verify_config.py` and `config_runtime.py`, the settings reference
-  `skills/<name>/reference/config.md` and the secrets `.gitignore` ([config-spec.md](config-spec.md);
-  check with `python scripts/check_config_conformance.py <repo> --no-run`).
-- **Provenance:** for owner DaizeDong (the default), CITATION.cff and the provenance block. Any other
-  owner gets no CITATION.cff, badge or mention of skill-smith or DaizeDong.
+- **Configuration:** a `configuration` object adds `config.schema.json` (checked before anything
+  else is written), `skills/<name>/config/migrations.json` (identity 0 to 1), the storage rows, the
+  vendored `skill_config.py` and `config_cli.py`, `tools/make_fixtures.py` with its synthetic
+  `<file>.example` fixtures, `requirements.txt`, CONFIG.md and the README configuration section
+  ([config-spec.md](config-spec.md); report with `python scripts/check_config_conformance.py <repo>`).
+- **Badges:** README.md and README_CN.md get the generated badge block (`scripts/render_docs.py`).
+- **Provenance:** only when skill-smith's settings `/attribution/repos` names `<owner>/<name>`
+  (owner DaizeDong): CITATION.cff and the provenance block. Otherwise the scaffold prints how to add
+  it. Any other owner gets no CITATION.cff, badge or mention of skill-smith or DaizeDong.
 
 Other fact-driven artifacts (task declarations, integrations, `reference/sources.md`, fixtures) are
 listed and written later, in the change that makes their fact true.

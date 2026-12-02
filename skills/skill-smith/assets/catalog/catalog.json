@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "_doc": "What tools read about each artifact: its kind, the scaffold question that signals it, the pending condition when the scaffold cannot write it yet, and its default watched paths. An entry names one `path` or, for one fact with several files, `paths`. This list and the prose contracts (When, Content, Owner, Stale, Retire) in reference/repo-layout.md section 2 cover the same artifacts; until a renderer generates that section from this file, a commit that adds, removes or renames an entry in either edits both.",
+  "_doc": "What tools read about each artifact: its kind (required, fact, derived, optional, companion), the scaffold question that signals it, the pending condition when the scaffold cannot write it yet, and its default watched paths. An entry names one `path` or, for one fact with several files, `paths`. A derived entry names the fact it follows from in `from`. This list and the prose contracts (When, Content, Owner, Stale, Retire) in reference/repo-layout.md section 2 cover the same artifacts; until a renderer generates that section from this file, a commit that adds, removes or renames an entry in either edits both. `badges` holds the ordered README badge rules that scripts/render_docs.py applies.",
   "artifacts": [
     {"path": "PHILOSOPHY.md", "kind": "required", "watch": ["skills/*/SKILL.md"]},
     {"path": "README.md", "kind": "required", "watch": [".claude-plugin/plugin.json", "skills/*/SKILL.md"]},
@@ -12,7 +12,9 @@
     {"path": ".claude-plugin/plugin.json", "kind": "required"},
     {"path": "skills/*/SKILL.md", "kind": "required"},
 
-    {"path": "config.contract.json", "kind": "fact", "ask": {"id": "configuration", "question": "Does the skill have user-set configuration (API keys, endpoints, a tool registry)?"}},
+    {"path": "config.schema.json", "kind": "fact", "ask": {"id": "configuration", "question": "Which settings, assets and secrets does code read now? An object in the field template (scaffold_skill.py --questions), a short reason when settings are planned, or false."}},
+    {"path": "skills/*/config/migrations.json", "kind": "fact", "watch": ["config.schema.json"]},
+    {"path": "skills/*/config/migrations/", "kind": "fact"},
     {"path": "storage.contract.json", "kind": "fact", "ask": {"id": "runtime_output", "question": "Does a real run write output that must be kept?"}},
     {"path": "*.example", "kind": "fact"},
     {"path": "automation/tasks.json", "kind": "fact", "ask": {"id": "schedule", "question": "Does it run on a schedule or keep a resident process?"}},
@@ -23,16 +25,16 @@
     {"path": ".github/workflows/*.yml", "kind": "fact"},
     {"path": "CITATION.cff", "kind": "fact"},
     {"path": ".pii-allow", "kind": "fact"},
+    {"path": ".skill-profile.json", "kind": "fact"},
+
+    {"path": "CONFIG.md", "kind": "derived", "from": "config.schema.json", "watch": ["config.schema.json", "skills/*/config/migrations.json"]},
+    {"paths": ["skills/*/scripts/skill_config.py", "skills/*/scripts/config_cli.py"], "kind": "derived", "from": "config.schema.json"},
 
     {"path": "README_CN.md", "kind": "optional", "writer": "readme_cn",
      "ask": {"id": "chinese_facing", "why": "Chinese-facing repo", "question": "Has the owner marked the repo Chinese-facing because Chinese-speaking users install and read it?"},
      "watch": ["README.md"]},
     {"path": "ROADMAP.md", "kind": "optional", "writer": "roadmap",
      "ask": {"id": "roadmap", "why": "committed public work", "question": "List committed public work a user would wait for, each with intent and done check (empty if none)."}},
-    {"path": "CONFIG.md", "kind": "optional",
-     "ask": {"id": "config_instructions", "why": "configuration needs instructions", "question": "Does a config field need instructions beyond its contract line, or does configuration have a workflow?"},
-     "until": "the config loader and its first instruction-needing field exist",
-     "watch": ["config.contract.json", "skills/*/scripts/*config*"]},
     {"path": "DATA.md", "kind": "optional",
      "ask": {"id": "companion_setup", "why": "companion needs user setup", "question": "Must users initialize, relocate or inspect the companion, or does retention matter?"},
      "until": "the first writer and its storage contract exist",
@@ -61,6 +63,27 @@
      "ask": {"id": "examples", "why": "users need to see input or output shapes", "question": "Do users need to see an input or output shape?"},
      "until": "the shape exists and tools/make_fixtures.py generates it"},
     {"path": "docs/decisions/", "kind": "optional"},
-    {"path": "docs/evidence/", "kind": "optional"}
-  ]
+    {"path": "docs/evidence/", "kind": "optional"},
+
+    {"path": ".companion", "kind": "companion"},
+    {"path": ".skill-config.json", "kind": "companion"},
+    {"path": "config/", "kind": "companion"},
+    {"path": "secrets/README.md", "kind": "companion"}
+  ],
+  "badges": {
+    "main": [
+      {"label": "Claude Code", "message": "Skill", "color": "D97757", "source": "always", "link": "https://docs.claude.com/en/docs/claude-code/skills"},
+      {"label": "Version", "source": "plugin.version", "color": "blue", "link": "CHANGELOG.md"},
+      {"label": "License", "source": "plugin.license", "color": "green", "link": "LICENSE"},
+      {"label": "Config Schema", "source": "schema.version", "color": "informational", "link": "CONFIG.md"},
+      {"source": "profile.badges"},
+      {"label": "Built with", "message": "skill-smith", "color": "blueviolet", "source": "attribution", "link": "https://github.com/DaizeDong/skill-smith"}
+    ],
+    "companion": [
+      {"label": "Companion of", "source": "plugin.name", "color": "blue", "link": "main"},
+      {"label": "Visibility", "source": "visibility", "color": "lightgrey"},
+      {"label": "Config Schema", "source": "stamp.version", "color": "informational", "link": "main:CONFIG.md"},
+      {"label": "Tasks", "source": "tasks.count", "color": "lightgrey"}
+    ]
+  }
 }

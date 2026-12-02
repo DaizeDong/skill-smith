@@ -3,7 +3,8 @@
 Read this before creating, restructuring or releasing a skill repository, and before adding any file
 to one. It is the single spec for what a skill repository may contain and how each part stays true.
 The machine-readable side of the catalog (kinds, scaffold questions, pending conditions, default
-watched paths) is [assets/catalog.json](../assets/catalog.json). Privacy rules are in the fleet-guards
+watched paths, badge rules) is [assets/catalog/catalog.json](../assets/catalog/catalog.json). Configuration
+is specified in [config-spec.md](config-spec.md). Privacy rules are in the fleet-guards
 checkout's `docs/DATA_BOUNDARY.md`; companions are in [companion-repo.md](companion-repo.md).
 
 ## 1. Principles
@@ -57,7 +58,7 @@ markers, or an Operating container of Record sections (CHANGELOG).
 Each entry gives **When** (the signal that calls for it), **Content** (what makes it real),
 **Owner** (the step, role and action that keep it current), **Stale** (a cheap printed signal) and
 **Retire** (when it goes). "Change author" is whoever makes the change; "release author" is whoever
-runs `bump_version.py`. This section and [assets/catalog.json](../assets/catalog.json) list the same
+runs `bump_version.py`. This section and [catalog.json](../assets/catalog/catalog.json) list the same
 artifacts; until a renderer generates this section from the catalog, a commit that adds, removes or
 renames an artifact in either edits both.
 
@@ -77,9 +78,9 @@ renames an artifact in either edits both.
 **README.md**
 - When: always.
 - Content: what the skill is and is not, install, quick use, limits, links to PHILOSOPHY.md and the
-  selected documents. Badges and the provenance block (5.5) are Derived.
-- Owner: the change author edits scope, install, limits and doc links; `apply_provenance.py` writes
-  the provenance block.
+  selected documents. The badge block, the CONFIG.md link and the provenance block (5.5) are Derived.
+- Owner: the change author edits scope, install, limits and doc links; `render_docs.py` writes the
+  badge block and `apply_provenance.py` the provenance block.
 - Stale: printed at release when `plugin.json` or SKILL.md changed without it.
 - Retire: never.
 
@@ -98,11 +99,14 @@ or reclassifies a path; `bump_version.py` writes the `plugin.json` version.
 
 ### 2.2 Fact-Driven (Present Once the Fact Holds in Code)
 
-These follow from the repository's code and are never listed in `profile.json`.
+These follow from the repository's code and are never listed under `selected` in
+`.skill-profile.json`.
 
 | Artifact | When | Content | Owner | Retire |
 |---|---|---|---|---|
-| `config.contract.json` | User-set configuration | Every field with type, default, meaning, per-machine or secret; the config loader reads it ([config-spec.md](config-spec.md)) | Change author, in the commit that changes a field | Configuration removed |
+| `config.schema.json` and `skills/<name>/config/migrations.json` | Code reads a setting | Every document, asset, secret and field with type, default or requiredness, scope, override and description; the transitions that bring companions to it ([config-spec.md](config-spec.md)) | Change author, in the commit that changes a field, with its transition | Configuration removed |
+| CONFIG.md, `skills/<name>/scripts/skill_config.py` and `config_cli.py` | Derived: exist exactly when `config.schema.json` does | Generated blocks from the schema, storage rows and migrations; the vendored loader and owner CLI | `render_docs.py` and the loader template, rerun by the change author | The schema goes |
+| `.skill-profile.json` | Always, once scaffolded | Optional-document selections, the configuration decision when no schema exists, extra badges ([shape](../assets/catalog/skill-profile.schema.json)) | The change author who selects, defers or declines | Never |
 | `storage.contract.json` and the companion | The skill writes runtime output; the private remote exists before the first real data | The declared companion layout ([storage-contract.md](storage-contract.md)) | The change author who reshapes stored data edits the contract and ships the migration, tested on a copy of real companion data; major release if incompatible | No data remains that anything reads; the companion is archived, never deleted |
 | `<data path>.example` | One per declared DATA path | Synthetic output of `tools/make_fixtures.py` only | Change author reruns the generator when a DATA shape changes | The DATA path is undeclared |
 | `automation/tasks.json` | A schedule or resident process | Declarations the scheduler console applies | Whoever changes the task, through the console flow | Last task removed |
@@ -118,7 +122,8 @@ Stale for all of them: the real loader, installer, run or generator fails or dis
 
 ### 2.3 Optional Reader-Facing Documents (Selected by Need)
 
-Only these are recorded in `profile.json` and linked from README.
+Only these are recorded under `selected`, `pending` or `declined` in `.skill-profile.json` and
+linked from README.
 
 **README_CN.md**
 - When: the owner marks the repository Chinese-facing because Chinese-speaking users install and
@@ -138,13 +143,6 @@ Only these are recorded in `profile.json` and linked from README.
 - Retire: last item done or dropped; `bump_version.py` deletes the file, its profile entry and the
   standard README line `- [ROADMAP.md](ROADMAP.md)`, and prints every other README or docs line that
   still links it, for the release author to remove or reword.
-
-**CONFIG.md**
-- When: a field needs instructions beyond its contract line (a credential, a per-machine value), or
-  configuration has a workflow (first init, migration, verification).
-- Content: workflow prose; fields are named, not restated, since the contract is their home.
-- Owner: the change author who changes a workflow. Default watch: the contract and config scripts.
-- Retire: no field needs instructions and no workflow remains.
 
 **DATA.md**
 - When: users must initialize, relocate or inspect the companion, or retention matters.
@@ -222,7 +220,8 @@ catalog entry.
    `catalog.json`; the agent answers what research settles and asks the author the rest. The
    scaffold writes the required files, writes the optional documents whose content exists now
    (README_CN card, ROADMAP with committed items, CONTRIBUTING) and records the others as pending
-   with their missing input. A `configuration` answer writes the config contract with its loader.
+   with their missing input. A `configuration` object writes `config.schema.json` and everything
+   derived from it; otherwise the configuration decision is recorded as `none` or `pending`.
 2. **Implementation (facts).** Each change that makes a fact true writes the artifact it calls for
    and, for an optional document, moves its entry from `pending` to `selected` in the same commit.
 3. **Later signals.** A first outside pull request, a new per-machine field, a recovered failure:
@@ -233,12 +232,15 @@ Answers are transient; only selections are stored.
 
 ### 3.2 The Record
 
-One file, `profile.json` at the repository root, holds optional reader-facing documents only:
+One file, `.skill-profile.json` at the repository root, holds the optional reader-facing
+documents, plus `configuration` (only `none` or `pending`, with `why` and `reopen`) and `badges`
+(extra README badges):
 
 ```json
 {
+  "schema_version": 1,
   "selected": {
-    "CONFIG.md": {"why": "init and per-machine setup"},
+    "SECURITY.md": {"why": "stores account sessions"},
     "docs/setup.md": {"why": "external API account setup", "watch": ["skills/x/scripts/auth.py"]}
   },
   "pending": {
@@ -257,8 +259,9 @@ One file, `profile.json` at the repository root, holds optional reader-facing do
 - **`declined`:** only to silence a suggestion actually made, with the `reopen` condition.
 
 `why` texts are short, neutral and about the skill only: no account names, tool names or
-attribution decisions. A repository without `profile.json` has selected no optional document.
-Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`, `artifact_catalog.py`.
+attribution decisions. A repository without `.skill-profile.json` has selected no optional
+document. Readers: `scaffold_skill.py`, `render_docs.py`, `bump_version.py`, `check_conformance.py`,
+`artifact_catalog.py`. `render_docs.py` renames a legacy `profile.json` record.
 
 ## 4. Upkeep
 
@@ -299,7 +302,9 @@ Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`, `artifa
 | `scripts/scaffold_skill.py` | Prints profile questions; writes required files and the optional documents the profile calls for; records pending ones; stops without a real tradeoff |
 | `scripts/bump_version.py` | Release, as in 4.2 |
 | `scripts/artifact_catalog.py` | The doc pass: documents whose watched paths the staged diff touches without them; printout only |
-| `scripts/apply_provenance.py` | Writes the provenance badge and section from the target's CITATION.cff (5.5) |
+| `scripts/render_docs.py` | Derived blocks: README badges and CONFIG.md link, CONFIG.md from the config schema |
+| `scripts/config_contract.py`, `scripts/check_config_conformance.py` | The config schema checks and report ([config-spec.md](config-spec.md) section 8); `--inventory` for conversions |
+| `scripts/apply_provenance.py` | Writes CITATION.cff and the provenance section for a repository the attribution list names (5.5) |
 | `scripts/check_conformance.py` | SKILL.md metadata, size and pointers; `plugin.json` fields; version agreement; contract validity; placeholder text; PHILOSOPHY.md present; each selected document meets its contract; a present optional document with no selected entry is a WARN; the fleet-guards privacy checks; provenance as WARN |
 | `scripts/dedup_check.py`, `scripts/budget_check.py` | Overlapping skills; the whole-library description budget |
 | `tools/make_fixtures.py`, `tools/render_diagrams.py` | Synthetic FIXTURE files; rendered `docs/diagrams/*.dot` for a target repository |
@@ -340,11 +345,12 @@ trigger, tool policy or execution context; otherwise it becomes a `reference/` f
 | Why the skill behaves as it does | PHILOSOPHY.md; SKILL.md L1 holds the imperative and a link |
 | What it is, install, limits | README |
 | How to run each step | SKILL.md, then `reference/` |
-| Config fields and storage layout | The two contracts; CONFIG.md and DATA.md link them |
+| Config fields | `config.schema.json`; CONFIG.md is generated from it |
+| Storage layout | `storage.contract.json`; DATA.md links it |
 | TOOL, FIXTURE or DATA class of each path | `.dataclass.json` |
 | Version | `plugin.json`; `bump_version.py` writes the rest |
 | Planned work | Public items in ROADMAP.md; private plans in the owner's tools |
-| Selection rules and default watches | `assets/catalog.json`; a repository's selections in its `profile.json` |
+| Selection rules, default watches and badge rules | `assets/catalog/catalog.json`; a repository's selections in its `.skill-profile.json` |
 | Example input or output | `tools/make_fixtures.py` output, synthetic only |
 | External facts | The external source, verified at use |
 | Fleet-wide rules | fleet-guards `docs/DATA_BOUNDARY.md` and this file, never copied into a skill repository |
@@ -359,10 +365,11 @@ case. Published prose carries no en or em dash; the pre-commit shim runs fleet-s
 
 ### 5.5 Provenance (DaizeDong Repositories Only)
 
-A skill repository built with skill-smith and owned by DaizeDong carries one mark: `CITATION.cff`
-with a `references` entry for skill-smith (the home of the fact), a `Built with skill-smith` README
-badge, and a short `## Acknowledgements and Citation` section (`## 致谢与引用` in a README_CN card).
-`LICENSE` stays the repository's own. `python scripts/apply_provenance.py <repo>` writes the badge
-and section and adds CITATION.cff when missing; it refuses any repository whose origin owner is not
-DaizeDong. Repositories on other accounts never mention skill-smith or DaizeDong, and a CITATION.cff
+A skill repository owned by DaizeDong and named in skill-smith's settings `/attribution/repos`
+carries one mark: `CITATION.cff` with a `references` entry for skill-smith (the home of the fact), a
+`Built with skill-smith` README badge, and a short `## Acknowledgements and Citation` section
+(`## 致谢与引用` in a README_CN card). `LICENSE` stays the repository's own. `python
+scripts/apply_provenance.py <repo>` writes the section and CITATION.cff and re-renders the badge
+block; it refuses any repository whose origin owner is not DaizeDong or that the list does not name.
+When the list cannot be read, the badge is removed and "attribution unresolved" is printed. Repositories on other accounts never mention skill-smith or DaizeDong, and a CITATION.cff
 there is a self-citation, never provenance.

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Scaffold a skill repository from a short profile (reference/repo-layout.md section 3).
 
-Writes the required files (PHILOSOPHY.md from the author's real tradeoffs, README, CHANGELOG and the
-fixed files, plus CITATION.cff and the provenance block for DaizeDong repositories), then selects
-from assets/catalog.json by the profile's answers: an optional document whose content exists now is
-written and recorded under `selected` in profile.json; one whose input is still missing is recorded
-under `pending` with its `until` condition. A `configuration` answer writes the config contract
-with its loader. Other fact-driven artifacts are listed, not written: they come with the change that
-makes their fact true. Stops when the profile states no real tradeoff.
+Writes the required files (PHILOSOPHY.md from the author's real tradeoffs, README with its badge
+block, CHANGELOG and the fixed files, plus CITATION.cff and the provenance block when skill-smith's
+attribution list names the repository), then selects from assets/catalog/catalog.json by the
+profile's answers: an optional document whose content exists now is written and recorded under
+`selected` in .skill-profile.json; one whose input is still missing is recorded under `pending` with
+its `until` condition. A `configuration` object (the settings code reads now) writes
+config.schema.json, migrations.json, the storage rows, the vendored loader and CLI, CONFIG.md and
+synthetic example fixtures; a short reason records the decision as pending, and false records none.
+Other fact-driven artifacts are listed, not written: they come with the change that makes their
+fact true. Stops when the profile states no real tradeoff or the configuration is malformed.
 
 Usage:
   python scaffold_skill.py --questions            print the profile questions from the catalog
@@ -18,13 +21,22 @@ Usage:
 answers.json is transient; only the selection is stored:
   {"philosophy": {"optimizes_for": "...", "refuses": "...", "boundaries": "...",
                   "principles": [{"rule": "...", "why": "...", "rejects": "..."}]},
-   "answers": {"<question id>": true, "roadmap": [{"intent": "...", "done": "..."}]}}
+   "answers": {"<question id>": true, "roadmap": [{"intent": "...", "done": "..."}],
+               "configuration": {"documents": {"settings": {"properties": {...}, "required": [...]},
+                                               "products": {"collection": true, "item": {...}}},
+                                 "assets": {"<id>": {"file": "config/<name>", "format": "text",
+                                                     "required": false, "description": "..."}},
+                                 "secrets": {"<name>": {"description": "...", "env": "<SKILL>_<NAME>",
+                                                        "key": "<KEY>"}},
+                                 "env": {"<NAME>": {"type": "string", "description": "..."}},
+                                 "defs": {}, "checks": []}}}
 
-Requires PyYAML to validate the generated frontmatter.
+Requires PyYAML to validate the generated frontmatter and jsonschema>=4.17 for a configuration.
 """
 import argparse
 import datetime
 import glob
+import importlib.util
 import json
 import os
 import re
@@ -34,6 +46,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apply_provenance  # noqa: E402  (the one definition of the skill-smith mark)
 import artifact_catalog  # noqa: E402  (the catalog and the selection record)
+import render_docs  # noqa: E402  (badges and CONFIG.md)
 
 DESCRIPTION_CAP = 180
 ASSETS_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "config")
@@ -65,7 +78,8 @@ README_TMPL = """# __NAME__
 
 __TAGLINE__
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<!-- generated:badges -->
+<!-- /generated:badges -->
 
 ## What It Is
 
@@ -92,6 +106,9 @@ MIT, see [LICENSE](LICENSE).
 README_CN_TMPL = """# __NAME__
 
 __TAGLINE__
+
+<!-- generated:badges -->
+<!-- /generated:badges -->
 
 本仓库的权威说明是英文版 [README.md](README.md)，安装方法和使用限制以它为准。
 
@@ -195,118 +212,132 @@ def emit_guards(root, force, name, date):
     write(os.path.join(root, ".dataclass.json"), json.dumps(dataclass, indent=2) + "\n", force)
 
 
-def emit_config_bearing(root, name, force):
-    """Settings live in the PRIVATE companion; the contract is the home of their fields."""
-    env = name.upper().replace("-", "_") + "_CONFIG"
+def row(artifact_id, path, purpose, schema, producer, consumer, restore, cls="core", rule=None):
+    return {"artifact_id": artifact_id, "path_pattern": path, "purpose": purpose, "schema": schema,
+            "producer": producer, "consumer_or_final_deliverable": consumer, "rebuild_or_restore": restore,
+            "retention_rule": {"class": cls, "rule": rule or "Keep while the skill reads it."}}
+
+
+def config_schema(name, spec):
+    """(config.schema.json, storage rows) from the `configuration` answer, or raise ValueError."""
+    stem = name.upper().replace("-", "_")
+    cli = "skills/%s/scripts/config_cli.py" % name
+    loader = "skills/%s/scripts/skill_config.py" % name
+    docs = spec.get("documents") or {}
+    if not isinstance(docs, dict) or not docs:
+        raise ValueError("configuration.documents must name at least one document the code reads now")
+    defs, props, required, documents, rows = dict(spec.get("defs") or {}), {}, [], {}, []
+    for doc, body in docs.items():
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", doc):
+            raise ValueError("document %r: use lower_snake_case" % doc)
+        artifact = "config-" + doc.replace("_", "-")
+        documents[doc] = {"artifact": artifact}
+        if body.get("collection"):
+            item = dict(body.get("item") or {})
+            defs[doc] = dict({"type": "object", "additionalProperties": False}, **item)
+            props[doc] = {"type": "object", "additionalProperties": {"$ref": "#/$defs/%s" % doc}}
+            path = "config/%s/*.json" % doc
+            purpose = "One %s item per file, keyed by the file name: owner-written overrides." % doc
+        else:
+            defs[doc] = dict({"type": "object", "additionalProperties": False}, **body)
+            props[doc] = {"$ref": "#/$defs/%s" % doc}
+            required.append(doc)
+            path = "config/%s.json" % doc
+            purpose = "Owner-written %s overrides; absent keys take their schema defaults." % doc
+        rows.append(row(artifact, path, purpose, "config.schema.json#/$defs/%s" % doc,
+                        "The owner through %s set, unset, init and migrate" % cli, loader,
+                        "Restore from the PRIVATE companion history; absent, every default applies."))
+    x = {"schema_version": 1, "skill": name, "discovery": {"env": stem + "_CONFIG", "sibling": name + "-config"},
+         "documents": documents}
+    assets = {}
+    for aid, a in (spec.get("assets") or {}).items():
+        artifact = "config-" + aid.replace("_", "-")
+        assets[aid] = {"artifact": artifact, "format": a["format"], "required": bool(a["required"]),
+                       "description": a["description"]}
+        rows.append(row(artifact, a["file"], a["description"], "%s, read whole by cfg.asset" % a["format"],
+                        "The owner, by editing the file", loader, "Restore from the PRIVATE companion history."))
+    if assets:
+        x["assets"] = assets
+    secrets = {}
+    for sname, sec in (spec.get("secrets") or {}).items():
+        sources = ["env:%s" % (sec.get("env") or "%s_%s" % (stem, sname.upper()))]
+        if sec.get("key"):
+            sources.append("artifact:config-secrets#%s" % sec["key"])
+        secrets[sname] = {"sources": sources, "description": sec["description"]}
+    if secrets:
+        x["secrets"] = secrets
+        rows.append(row("secrets-readme", "secrets/README.md", "Secret names and accepted sources; never values.",
+                        "Markdown generated by config_cli.py init", cli, "The owner reading where each secret comes from",
+                        "Regenerate with config_cli.py init on an empty companion, or restore from history."))
+        if any(sec.get("key") for sec in (spec.get("secrets") or {}).values()):
+            rows.append(row("config-secrets", "secrets/secrets.env", "Secret values as KEY=value lines.",
+                            "UTF-8 .env lines", "The owner, by editing the file",
+                            "%s cfg.secret()" % loader, "Reissue the credentials; ignored by default, tracked only by choice.",
+                            rule="Keep while a declared secret reads it; rotate by replacing the value."))
+    if spec.get("env"):
+        x["env"] = spec["env"]
+    if spec.get("checks"):
+        x["checks"] = list(spec["checks"])
+    x["commands"] = {"cli": cli}
+    rows += [
+        row("companion-marker", ".companion", "Resolver identity of the companion.", "One line: the skill name",
+            "%s init" % cli, "fleet_guards.runtime.companion_resolver", "Regenerate with the skill name."),
+        row("config-stamp", ".skill-config.json", "The skill, schema version and release the configuration follows.",
+            "JSON object: skill, integer schema_version, release", "%s init and migrate --apply" % cli,
+            loader, "Restore from the PRIVATE companion history."),
+        row("companion-readme", "README.md", "Generated configuration, layout and privacy note.",
+            "Markdown generated by skill-smith companion_readme.py", "companion_readme.py run from the main repository",
+            "The owner restoring or inspecting the companion", "Regenerate with companion_readme.py."),
+        row("companion-ignore", ".gitignore", "Keep transient files and unchosen secrets out of history.",
+            "Git ignore syntax", "%s init" % cli, "git", "Regenerate with init on an empty companion."),
+        row("data-placeholder", "data/.gitkeep", "Keep the data root while no DATA exists.", "Empty file",
+            "%s init" % cli, "git", "Recreate an empty file.", cls="rebuildable",
+            rule="Retire once a declared DATA file keeps the directory."),
+    ]
+    schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:skill-config:%s" % name,
+              "title": "%s Configuration" % title_case(name.replace("-", " ")), "type": "object",
+              "additionalProperties": False, "required": required, "properties": props, "x-config": x,
+              "$defs": defs}
+    return schema, rows
+
+
+def emit_config(root, name, spec, force):
+    """config.schema.json and everything derived from it; returns the problems found (written anyway
+    only when empty)."""
+    import config_contract
+    schema, rows = config_schema(name, spec)
     skill = "skills/%s" % name
-    doc = "%s/reference/config.md" % skill
-    applicability = {
-        "schema_version": 1, "repository_kind": "skill", "configuration": "settings",
-        "rationale": "The skill reads per-user settings and credential references from its PRIVATE companion.",
-        "documentation": [doc],
-        "settings": {
-            "schema_document": doc, "discovery_document": doc,
-            "environment": env, "aliases": [name.upper().replace("-", "_") + "_DATA_DIR"],
-            "precedence": ["explicit config directory", env, "shared companion resolver"],
-            "required_fields": ["capability.required_resource"],
-            "initializer": {"path": "%s/scripts/init_config.py" % skill, "args": ["--out", "{output}"]},
-            "doctor": {"path": "%s/scripts/verify_config.py" % skill, "args": []}}}
-    write(os.path.join(root, "config.contract.json"), json.dumps(applicability, indent=2) + "\n", force)
-    fill = (lambda t: t.replace("__NAME__", name).replace("__ENVVAR__", env)
-            .replace("__DATAENV__", name.upper().replace("-", "_") + "_DATA_DIR"))
-    for script in ("init_config.py", "verify_config.py", "config_runtime.py"):
-        write(os.path.join(root, *skill.split("/"), "scripts", script), _read_asset(script), force)
-    write(os.path.join(root, *doc.split("/")), fill(_read_asset("config.md.tmpl")), True)
-    write(os.path.join(root, ".gitignore"), _read_asset("skill-gitignore.tmpl"), True)
-    contract = {
-        "schema_version": 1,
-        "tool": name,
-        "max_bytes": 64 * 1024 * 1024,
-        "artifacts": [
-            {
-                "artifact_id": "registry",
-                "path_pattern": "registry.json",
-                "purpose": "Current installed-tool settings and credential references.",
-                "schema": "%s: registry.json schema_version 1" % doc,
-                "producer": "%s/scripts/init_config.py and explicit configuration updates" % skill,
-                "consumer_or_final_deliverable": "%s/scripts/verify_config.py and configured tools" % skill,
-                "rebuild_or_restore": "Restore the current registry from the PRIVATE companion backup.",
-                "retention_rule": {"class": "core", "rule": "Keep while any configured tool depends on these settings; retire only after migration is verified."},
-            },
-            {
-                "artifact_id": "selected_credentials",
-                "path_pattern": "secrets/**",
-                "purpose": "Selected credentials and current backup and recovery instructions.",
-                "schema": "%s: UTF-8 credential env files; Markdown recovery instructions" % doc,
-                "producer": "%s/scripts/init_config.py and explicit credential setup or rotation" % skill,
-                "consumer_or_final_deliverable": "Configured tools and the operator performing recovery",
-                "rebuild_or_restore": "Use the selected PRIVATE backup described in secrets/README.md; reissue revoked credentials.",
-                "retention_rule": {"class": "core", "rule": "Keep required credentials and recovery instructions while their configured tools remain active; review retirement after removal or rotation."},
-            },
-            {
-                "artifact_id": "recovery_readme",
-                "path_pattern": "README.md",
-                "purpose": "Current companion setup, backup and restoration instructions.",
-                "schema": "Markdown companion recovery instructions",
-                "producer": "Operator completing companion setup",
-                "consumer_or_final_deliverable": "Operator restoring the current configuration",
-                "rebuild_or_restore": "Restore from the PRIVATE companion backup and verify the documented recovery procedure.",
-                "retention_rule": {"class": "core", "rule": "Keep the current recovery procedure while the companion is in use; replace obsolete instructions after verifying the replacement."},
-            },
-            {
-                "artifact_id": "credential_ignore_rules",
-                "path_pattern": ".gitignore",
-                "purpose": "Default exclusions for credentials not selected for versioned backup.",
-                "schema": "Git ignore patterns described in %s" % doc,
-                "producer": "%s/scripts/init_config.py and reviewed backup-policy updates" % skill,
-                "consumer_or_final_deliverable": "Git staging and %s/scripts/verify_config.py" % skill,
-                "rebuild_or_restore": "Restore the reviewed rules from the PRIVATE companion backup; initialization provides the default rules.",
-                "retention_rule": {"class": "core", "rule": "Keep effective exclusion rules while the companion stores configuration or credentials."},
-            },
-            {
-                "artifact_id": "companion_ownership",
-                "path_pattern": ".companion",
-                "purpose": "Optional ownership marker for companion discovery.",
-                "schema": "UTF-8 text containing the tool name from this contract",
-                "producer": "Operator selecting marker-based companion ownership",
-                "consumer_or_final_deliverable": "fleet_guards.runtime.companion_resolver companion discovery",
-                "rebuild_or_restore": "Restore the marker from the PRIVATE companion backup or regenerate it using this contract's tool identity.",
-                "retention_rule": {"class": "core", "rule": "Keep while discovery relies on the marker; retire only after an alternative ownership proof is verified."},
-            },
-            {
-                "artifact_id": "tools_directory_marker",
-                "path_pattern": "tools/.gitkeep",
-                "purpose": "Preserve the initially empty tool-configuration directory.",
-                "schema": "Empty file",
-                "producer": "%s/scripts/init_config.py" % skill,
-                "consumer_or_final_deliverable": "Git checkout of the empty tools directory",
-                "rebuild_or_restore": "Recreate an empty tools/.gitkeep when the directory has no configured tools.",
-                "retention_rule": {"class": "rebuildable", "rule": "Keep while tools is empty; it may be retired after a tracked tool configuration preserves the directory."},
-            },
-            {
-                "artifact_id": "tool_launcher_templates",
-                "path_pattern": "tools/*/claude.json.template",
-                "purpose": "Required launcher settings for each configured tool.",
-                "schema": "%s: per-tool JSON template with UPPER_SNAKE placeholders" % doc,
-                "producer": "Operator configuring a selected tool",
-                "consumer_or_final_deliverable": "The selected tool's launcher configuration",
-                "rebuild_or_restore": "Restore the current template from the PRIVATE companion backup and substitute selected credentials privately.",
-                "retention_rule": {"class": "core", "rule": "Keep while the corresponding registry tool is configured; review retirement after uninstalling it and verifying no consumer remains."},
-            },
-            {
-                "artifact_id": "tool_environment_templates",
-                "path_pattern": "tools/*/env.template",
-                "purpose": "Required environment variable names for each configured tool.",
-                "schema": "%s: UTF-8 KEY=UPPER_SNAKE-placeholder template" % doc,
-                "producer": "Operator configuring a selected tool",
-                "consumer_or_final_deliverable": "The selected tool's credential setup and environment loader",
-                "rebuild_or_restore": "Restore the current template from the PRIVATE companion backup and obtain values from the selected credential backup.",
-                "retention_rule": {"class": "core", "rule": "Keep while the corresponding registry tool is configured; review retirement after uninstalling it and verifying no consumer remains."},
-            },
-        ],
-    }
-    write(os.path.join(root, "storage.contract.json"),
-             json.dumps(contract, indent=2, ensure_ascii=False) + "\n", force)
+    contract_path = os.path.join(root, "storage.contract.json")
+    contract = {"schema_version": 1, "tool": name, "max_bytes": 64 * 1024 * 1024, "artifacts": []}
+    if os.path.isfile(contract_path):
+        with open(contract_path, encoding="utf-8") as f:
+            contract = json.load(f)
+    ids = {r["artifact_id"] for r in rows}
+    contract["artifacts"] = [a for a in contract["artifacts"] if a["artifact_id"] not in ids] + rows
+    write(contract_path, json.dumps(contract, indent=2, ensure_ascii=False) + "\n", True)
+    write(os.path.join(root, "config.schema.json"), json.dumps(schema, indent=2, ensure_ascii=False) + "\n", force)
+    migrations = {"transitions": [{"from": 0, "to": 1, "kind": "identity", "summary": "Adopt config.schema.json"}]}
+    write(os.path.join(root, *skill.split("/"), "config", "migrations.json"),
+          json.dumps(migrations, indent=2) + "\n", force)
+    for script in ("skill_config.py", "config_cli.py"):
+        write(os.path.join(root, *skill.split("/"), "scripts", script), _read_asset(script), True)
+    write(os.path.join(root, "tools", "make_fixtures.py"), _read_asset("make_fixtures.py"), force)
+    write(os.path.join(root, "requirements.txt"), "jsonschema>=4.17\n", force)
+    problems = config_contract.problems(root)
+    if problems:
+        return problems
+    spec_fix = importlib.util.spec_from_file_location("_fixtures", os.path.join(root, "tools", "make_fixtures.py"))
+    fixtures = importlib.util.module_from_spec(spec_fix)
+    spec_fix.loader.exec_module(fixtures)
+    examples = fixtures.config_examples(root, root)
+    with open(os.path.join(root, ".dataclass.json"), encoding="utf-8") as f:
+        dataclass = json.load(f)
+    dataclass["data"] = sorted(set(dataclass["data"]) | {"config/", "secrets/"})
+    dataclass["fixture"] = sorted(set(dataclass["fixture"]) | set(examples))
+    write(os.path.join(root, ".dataclass.json"), json.dumps(dataclass, indent=2) + "\n", True)
+    for name_ in examples:
+        print("  wrote: %s (synthetic, from the schema's examples)" % os.path.join(root, name_))
+    return []
 
 
 SMALL_WORDS = {"a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "of", "in", "on",
@@ -359,7 +390,8 @@ def select_optional(answers, sub):
             str(i.get("intent", "")).strip() and str(i.get("done", "")).strip() for i in v) else None,
         "contributing": lambda v: sub(CONTRIBUTING_TMPL) if v is True else None,
     }
-    files, profile, problems = {}, {s: {} for s in artifact_catalog.STATES}, []
+    files, problems = {}, []
+    profile = {"schema_version": 1, **{s: {} for s in artifact_catalog.STATES}}
     for entry in artifact_catalog.load_catalog():
         ask = entry.get("ask")
         if entry["kind"] != "optional" or not ask or not answers.get(ask["id"]):
@@ -384,6 +416,13 @@ def print_questions():
         if entry.get("ask"):
             print("  %-20s [%s -> %s] %s" % (entry["ask"]["id"], entry["kind"], artifact_catalog.label(entry),
                                              entry["ask"]["question"]))
+    with open(os.path.join(ASSETS_CONFIG, "descriptor.schema.json"), encoding="utf-8") as f:
+        leaf = json.load(f)["$defs"]["leaf"]
+    print("\nConfiguration field template (every leaf; reference/config-spec.md section 1.3):")
+    for key, spec in leaf["properties"].items():
+        print("  %-12s %s%s" % (key, "required; " if key in leaf["required"] else "",
+                                spec.get("description") or "one of " + ", ".join(spec.get("enum", []))))
+    print("  A group is an object with properties; add \"x-optional\": true for a capability that is off while absent.")
     return 0
 
 
@@ -452,8 +491,21 @@ def main():
                      .replace("__YAML_DESCRIPTION__", json.dumps(description, ensure_ascii=False)))
     if yaml.safe_load(skill_text[4:].split("\n---\n", 1)[0]) != {"name": name, "description": description}:
         raise SystemExit("Generated skill frontmatter did not preserve its metadata")
-    if answers.get("configuration"):
-        skill_text += "\nTo set up, check or switch configuration, read `reference/config.md`.\n"
+    configuration = answers.get("configuration")
+    if isinstance(configuration, dict):
+        try:
+            config_schema(name, configuration)
+        except (ValueError, KeyError, TypeError) as exc:
+            print("STOP: the configuration answer is malformed: %s" % exc)
+            return 2
+        skill_text += ("\nRead [CONFIG.md](../../CONFIG.md) before setting up, checking or migrating "
+                       "configuration.\n")
+    elif isinstance(configuration, str) and configuration.strip():
+        selection["configuration"] = {"decision": "pending", "why": configuration.strip(),
+                                      "reopen": "code first reads a setting"}
+    else:
+        selection["configuration"] = {"decision": "none", "why": "the skill reads no settings",
+                                      "reopen": "code first reads a setting"}
     # SKILL.md L1 holds each principle's imperative; PHILOSOPHY.md holds its reason. One rule, two forms.
     skill_text += ("\n## Invariants\n\nReasons and rejected alternatives: "
                    "[PHILOSOPHY.md](../../PHILOSOPHY.md).\n\n")
@@ -463,7 +515,8 @@ def main():
     plugin = {"name": name, "version": a.version, "description": description,
               "author": {"name": a.owner}, "homepage": "https://github.com/%s/%s" % (a.owner, name),
               "license": "MIT", "keywords": [kebab(t) for t in a.topics.split(",") if t.strip()] + ["skill"]}
-    provenance = a.owner.lower() == apply_provenance.OWNER.lower()
+    decision, _detail = render_docs.attribution(root, slug="%s/%s" % (a.owner, name))
+    provenance = decision == "yes"
 
     print("Scaffolding %s (v%s) at %s" % (name, a.version, root))
     os.makedirs(root, exist_ok=True)
@@ -473,13 +526,11 @@ def main():
         "- [%s](%s)\n" % (d, d) for d in docs) + "\n## License", 1)
     readme_cn = optional_files.pop("README_CN.md", None)
     if provenance:
-        readme = apply_provenance.insert_section(apply_provenance.insert_badge(readme),
-                                                 apply_provenance.SECTION_EN,
+        readme = apply_provenance.insert_section(readme, apply_provenance.SECTION_EN,
                                                  apply_provenance.section_en(name), ("## License",))
         if readme_cn:
-            readme_cn = apply_provenance.insert_section(
-                apply_provenance.insert_badge(readme_cn), apply_provenance.SECTION_CN,
-                apply_provenance.section_cn(name), ())
+            readme_cn = apply_provenance.insert_section(readme_cn, apply_provenance.SECTION_CN,
+                                                        apply_provenance.section_cn(name), ())
         write(os.path.join(root, "CITATION.cff"), apply_provenance.citation_cff(
             name, a.owner, a.version, description), a.force)
     write(os.path.join(root, "README.md"), readme, a.force)
@@ -495,11 +546,28 @@ def main():
     write(os.path.join(root, ".claude-plugin", "plugin.json"),
           json.dumps(plugin, indent=2, ensure_ascii=False) + "\n", a.force)
     write(os.path.join(root, "skills", name, "SKILL.md"), skill_text, a.force)
-    if answers.get("configuration"):
-        emit_config_bearing(root, name, a.force)
+    if isinstance(configuration, dict):
+        problems = emit_config(root, name, configuration, a.force)
+        if problems:
+            print("STOP: config.schema.json does not hold; fix the configuration answer and rerun with --force:")
+            for problem in problems:
+                print("  " + problem)
+            return 2
+        readme_path = os.path.join(root, "README.md")
+        with open(readme_path, encoding="utf-8") as f:
+            text = f.read()
+        text = text.replace("## License", "## Configuration\n\nSettings live in a private companion repository; "
+                            "[CONFIG.md](CONFIG.md) lists every field and the setup commands. It needs "
+                            "`jsonschema>=4.17` (`requirements.txt`) and the `fleet_guards` package.\n\n## License", 1)
+        write(readme_path, text, True)
+    for rel, _old, text in render_docs.planned(root, version=a.version, decision=decision):
+        write(os.path.join(root, *rel.split("/")), text, True)
 
     for path, meta in selection["pending"].items():
         print("  pending: %s, until %s" % (path, meta["until"]))
+    if a.owner.lower() == apply_provenance.OWNER.lower() and not provenance:
+        print("  attribution: add %s/%s to skill-smith settings /attribution/repos, then run "
+              "apply_provenance.py, to mark it Built with skill-smith" % (a.owner, name))
     facts = [e for e in artifact_catalog.load_catalog() if e["kind"] == "fact" and e.get("ask")
              and e["ask"]["id"] != "configuration" and answers.get(e["ask"]["id"])
              and not any(glob.glob(os.path.join(root, *p.rstrip("/").split("/")))

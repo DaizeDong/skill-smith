@@ -27,15 +27,16 @@ writing any file, check it against [reference/repo-layout.md](reference/repo-lay
 | 0 | Research alternatives, methods and failure modes | `reference/research-first.md` |
 | 1 | Check overlap, one job and single versus batch scope | `scripts/dedup_check.py`; batches: `reference/batch.md` |
 | 2 | Draft through an available generator, or by hand | `reference/generators.md` |
-| 3 | Answer the profile, then scaffold the required files and the selected documents | `reference/scaffold.md`; settings: `reference/config-spec.md` |
+| 3 | Answer the profile, then scaffold the required files, the selected documents and, when code reads settings, the config schema | `reference/scaffold.md`; settings: `reference/config-spec.md` |
 | 4 | Write SKILL.md and tune the description on positive and negative queries | `reference/triggering.md` |
-| 5 | Accept: one real use works, then `scripts/check_conformance.py <repo>`; with the change staged, the doc pass `scripts/artifact_catalog.py <repo>` | This file |
+| 5 | Accept: one real use works, then `scripts/render_docs.py <repo>` and `scripts/check_conformance.py <repo>`; with the change staged, the doc pass `scripts/artifact_catalog.py <repo>` | This file |
 | 6 | Install or publish within existing authorization | `reference/deploy.md` |
 | 7 | Release when shipped behavior changed | `scripts/bump_version.py`; `reference/repo-layout.md` section 4.2 |
 
 Load a reference only for its step. Companion layout: `reference/companion-repo.md` and
 `reference/storage-contract.md`. The `skill_smith` Python package: `reference/python-api.md`.
-Fleet check output or the daily task: `reference/fleet-checks.md`.
+Fleet check output or the daily task: `reference/fleet-checks.md`. Skill-smith's own settings (fleet
+check, attribution list): [CONFIG.md](../../CONFIG.md).
 
 ## Invariants
 
@@ -53,12 +54,14 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
    with no in-repo fallback. Public examples come only from `tools/make_fixtures.py`, synthetic.
    Every repository carries the tracked `.githooks` shims; never bypass them.
 6. Every repository has PHILOSOPHY.md; other documents are selected by need and recorded in
-   `profile.json`. A fact-driven file comes with the change that makes its fact true.
-7. A behavior change edits every Operating line it makes wrong in the same change, and a push that
+   `.skill-profile.json`. A fact-driven file comes with the change that makes its fact true.
+7. Configuration is defined up front in `config.schema.json`, never copied from an owner's files;
+   real configs move to it through `migrations.json`, and a skill never writes its own config.
+8. A behavior change edits every Operating line it makes wrong in the same change, and a push that
    changes distributable behavior releases with `scripts/bump_version.py`, with no Unreleased
    ledger.
-8. Provenance (`CITATION.cff`, badge, Acknowledgements) goes only into DaizeDong repositories via
-   `scripts/apply_provenance.py`. Repositories on other accounts never mention skill-smith or
+9. Provenance (`CITATION.cff`, badge, Acknowledgements) goes only into DaizeDong repositories that
+   skill-smith's settings `/attribution/repos` names, via `scripts/apply_provenance.py`. Repositories on other accounts never mention skill-smith or
    DaizeDong.
 
 ## Deliver

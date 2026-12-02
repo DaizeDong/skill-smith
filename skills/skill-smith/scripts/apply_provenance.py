@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Add the skill-smith provenance mark to a skill repository built with skill-smith.
 
-The mark (reference/repo-layout.md section 5.5) has its home in the target's CITATION.cff, which
-carries a references entry for skill-smith. From it the command derives a "Built with skill-smith"
-README badge and an "Acknowledgements and Citation" section (致谢与引用 in a README_CN card). The
-repository keeps its own LICENSE.
+The mark (reference/repo-layout.md section 5.5) goes only where skill-smith's own configuration
+lists the repository in settings /attribution/repos. Its home is the target's CITATION.cff, which
+carries a references entry for skill-smith; the command also writes an "Acknowledgements and
+Citation" section (致谢与引用 in a README_CN card) and re-renders the README badge block through
+render_docs.py, whose attribution rule adds the "Built with skill-smith" badge. The repository keeps
+its own LICENSE.
 
-The command adds whichever parts are missing and regenerates the section and the skill-smith
-reference in place (no skill-smith version), replacing any older wording. It changes nothing else.
-It refuses a repository
-whose origin owner is not DaizeDong, because the mark names a DaizeDong repository and must never
-link it to a repository on another account.
+It refuses a repository whose origin owner is not DaizeDong, because the mark names a DaizeDong
+repository and must never link it to a repository on another account, and a repository the list
+does not name. When the list cannot be read it removes the badge, prints "attribution unresolved"
+and changes nothing else; the next run with a readable list restores it.
 
 Usage:
   python apply_provenance.py <repo> [--dry-run]
@@ -26,8 +27,6 @@ import sys
 
 OWNER = "DaizeDong"
 SMITH_URL = "https://github.com/DaizeDong/skill-smith"
-BADGE = ("[![Built with skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet"
-         "?style=flat)](" + SMITH_URL + ")")
 SECTION_EN = "## Acknowledgements and Citation"
 SECTION_CN = "## 致谢与引用"
 
@@ -98,27 +97,6 @@ def repo_metadata(root):
     return name, version, abstract
 
 
-def insert_badge(text):
-    if "Built with skill-smith" in text:
-        return text
-    lines = text.split("\n")
-    head = lines[:40]
-    badge_rows = [i for i, line in enumerate(head) if line.startswith("[![")]
-    if badge_rows:
-        at = badge_rows[-1] + 1
-    else:
-        switch = [i for i, line in enumerate(head) if line.startswith("[English](README.md)")]
-        if switch:
-            at = switch[0]
-        else:
-            title = next((i for i, line in enumerate(head) if line.startswith("# ")), -1)
-            at = title + 1
-            lines.insert(at, "")
-            at += 1
-    lines.insert(at, BADGE)
-    return "\n".join(lines)
-
-
 def insert_section(text, heading, body, anchors):
     m = re.search(r"^" + re.escape(heading) + r"[ \t\r]*$", text, re.M)
     if m:
@@ -170,7 +148,33 @@ def apply(root, dry_run=False):
     if name == "skill-smith":
         print("skill-smith is the source of the mark; it carries only its own CITATION.cff.")
         return 0
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import render_docs
+    decision, detail = render_docs.attribution(root)
     changed = []
+    if decision == "unresolved":
+        print("%s; removing the badge until the list is readable" % detail)
+    elif decision != "yes":
+        print("REFUSED: %s is not in settings /attribution/repos; add it with config_cli.py set settings "
+              "/attribution/repos '[...]' first. Nothing was changed." % detail)
+        return 2
+
+    def badges(text):
+        return render_docs.with_badges(text, render_docs.main_badges(root, decision=decision))
+
+    if decision == "unresolved":
+        for rel in ("README.md", "README_CN.md"):
+            path = os.path.join(root, rel)
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", newline="") as f:
+                    old = f.read()
+                if badges(old) != old:
+                    changed.append(rel)
+                    if not dry_run:
+                        with open(path, "w", encoding="utf-8", newline="") as f:
+                            f.write(badges(old))
+        print("%s: %s" % ("would change" if dry_run else "changed", ", ".join(changed)) if changed else "nothing changed")
+        return 0
 
     def update(rel, fn):
         path = os.path.join(root, rel)
@@ -194,9 +198,9 @@ def apply(root, dry_run=False):
             with open(cff, "w", encoding="utf-8", newline="\n") as f:
                 f.write(citation_cff(name, owner, version, abstract))
     update("README.md", lambda t: insert_section(
-        insert_badge(t), SECTION_EN, section_en(name), ("## License",)))
+        badges(t), SECTION_EN, section_en(name), ("## License",)))
     update("README_CN.md", lambda t: insert_section(
-        insert_badge(t), SECTION_CN, section_cn(name), ("## 许可",)))
+        badges(t), SECTION_CN, section_cn(name), ("## 许可",)))
     verb = "would change" if dry_run else "changed"
     print("%s: %s" % (verb, ", ".join(changed)) if changed else "provenance complete; nothing changed")
     return 0

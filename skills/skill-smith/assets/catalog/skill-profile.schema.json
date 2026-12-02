@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skill-smith:skill-profile",
+  "title": "Skill Profile",
+  "description": "A repository's .skill-profile.json: its optional-document selections, its configuration decision when it has no schema, and its extra README badges (reference/repo-layout.md section 3.2).",
+  "type": "object",
+  "required": ["schema_version", "selected", "pending", "declined"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "selected": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["why"],
+        "properties": {"why": {"type": "string", "minLength": 1},
+                       "watch": {"type": "array", "items": {"type": "string", "minLength": 1}}}
+      }
+    },
+    "pending": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["why", "until"],
+        "properties": {"why": {"type": "string", "minLength": 1}, "until": {"type": "string", "minLength": 1}}
+      }
+    },
+    "declined": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["why", "reopen"],
+        "properties": {"why": {"type": "string", "minLength": 1}, "reopen": {"type": "string", "minLength": 1}}
+      }
+    },
+    "configuration": {
+      "description": "Written only when there is no config.schema.json: why there is none yet, and what reopens the question.",
+      "type": "object", "additionalProperties": false, "required": ["decision", "why", "reopen"],
+      "properties": {
+        "decision": {"enum": ["none", "pending"]},
+        "why": {"type": "string", "minLength": 1},
+        "reopen": {"type": "string", "minLength": 1}
+      }
+    },
+    "badges": {
+      "description": "Extra badges after the standard ones, such as an engine or a key dependency.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["label", "message", "color"],
+        "properties": {
+          "label": {"type": "string", "minLength": 1},
+          "message": {"type": "string", "minLength": 1},
+          "color": {"type": "string", "pattern": "^[a-z]+$|^[0-9a-fA-F]{6}$"},
+          "link": {"type": "string", "pattern": "^https://"}
+        }
+      }
+    }
+  }
+}

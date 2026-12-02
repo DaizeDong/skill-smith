@@ -7,6 +7,11 @@ repository with `.claude-plugin/plugin.json`), the whole-library description bud
 default-branch workflow. It is read-only and repairs nothing. Scaffold metadata validation requires
 PyYAML.
 
+Its inputs are settings `/fleet` in the companion ([CONFIG.md](../../../CONFIG.md)): `code_root`
+(required once the group exists), `skills_dir`, `max_workers` and the `ci_warn_only` exemptions;
+`--code-root` and `--skills-dir` override them for one run. Without the group, or with any
+configuration error, it exits 75 and writes nothing.
+
 The report is DATA. It is written through the shared companion resolver, inside a versioned
 companion and outside the tool repository; the companion's `.githooks` shims enforce PRIVATE
 publication at commit time. `--no-status` prints to the console only. `--offline` reports remote rows

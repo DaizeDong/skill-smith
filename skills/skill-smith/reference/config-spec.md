@@ -1,199 +1,205 @@
 # Configuration Standard
 
-Read this when a skill owns per-user settings, or when changing `config.contract.json`.
+Read this when a skill first reads a setting, when changing `config.schema.json` or
+`migrations.json`, or when converting a repository that still has `config.contract.json`.
 
-A source that owns settings declares their lifecycle outside the public tool repository, such as resource
-roots, account preferences or credential references. Shipping an initializer proves that a template
-can be generated. Configured operation requires a separate, measured lifecycle.
+## 0. Decision
 
-## Eight Required Elements
+The main repository defines in advance the configuration its skill accepts, as one JSON Schema
+derived from the skill's capabilities, never from the owner's files. Each value is a choice the user
+must make, a default the product can safely choose, or something the skill produces. What the skill
+produces is state: DATA, never config. **Config is written only by its owner; a skill never writes
+its own config.** Real configs reach this shape through versioned migrations shipped in the main
+repository.
 
-| Element | Requirement |
+| Home | Owns |
 |---|---|
-| E1 Schema | Document field names, types, required values and synthetic examples in the settings reference (`skills/<name>/reference/config.md`); field defaults live in the contract. |
-| E2 Discovery | Document the primary configuration environment variable, supported aliases and fallback order. |
-| E3 Initialization and doctor | Generate the template and name missing configuration precisely. An unconfigured doctor must not report READY. |
-| E4 Deterministic templates | Two initializations produce the same nonempty template tree, without author-specific paths or secrets. |
-| E5 Configured A/B switching | After required values are filled, the doctor resolves and validates each selected root. |
-| E6 Private state and secrets | Required runtime records and configuration belong in a verified PRIVATE versioned companion. Selected credentials may be included in its documented PRIVATE backup; credentials never enter the public tool repository. |
-| E7 Documentation | The settings reference explains initialization, required setup, discovery and switching. |
-| E8 Storage contract | The main tool repository contains a valid `storage.contract.json` declaring each permitted companion artifact, its consumer or final deliverable, recovery procedure and explicit retention rule. |
+| `config.schema.json` | Type, default, requiredness, description and override of every value; how documents, assets and secrets are named |
+| `storage.contract.json` | Path pattern, producer, consumer, retention and recovery of every file, config files included |
+| `skills/<name>/config/migrations.json` | Every version transition |
 
-Missing or failed elements fail `check_config_conformance.py`. Not executed is distinct from passed.
-Functional behavior and live integrations require their own evidence beyond these eight elements.
+The schema and the storage contract are joined only by artifact id.
 
-## Schema, Discovery and Initialization
+## 1. The Schema
 
-Document the existing native settings schema, its version field, supported entries and each field's purpose.
-A registry filename or a particular version-key spelling is not required.
-Name required resource roots and the credential references needed for the selected capability.
-Public examples must be synthetic and reproducible by `tools/make_fixtures.py`.
+`config.schema.json` at the root is JSON Schema 2020-12 with `$id` `urn:skill-config:<skill>`. The
+root validates the **effective view**: the view after overrides and defaults. Skill facts sit under
+one root keyword, `x-config`, whose shape is [descriptor.schema.json](../assets/config/descriptor.schema.json):
+`schema_version`, `skill`, `discovery` (`<SKILL>_CONFIG`, `<skill>-config`), `documents`, `assets`,
+`secrets`, `env`, `checks` and `commands`. A worked example is skill-smith's own
+[config.schema.json](../../../config.schema.json).
 
-The convention is `<SKILL>_CONFIG` (no alias). Use the shared
-companion resolver for the supported sibling/default paths and document the actual precedence.
-Do not maintain a second resolver that can silently choose another root. Missing optional read
-configuration may be reported as uninitialized; required operations and writes must fail clearly.
-There is no public-tool fallback for private runtime data.
+The schema never repeats a path: each document, asset and `artifact:` secret source names its
+storage row by id. A row whose `path_pattern` has one `*` is a **collection**: the `*` segment is the
+map key, and the root property is an `additionalProperties` map.
 
-Declare the inspected native initializer and doctor paths in `config.contract.json`. Python and
-PowerShell entrypoints keep their own names and flags; no cosmetic registry or doctor replaces them.
-The initializer creates a template. The doctor validates the selected capability and reports missing
-fields or resources. Template/schema validity is not a claim of configured functional readiness.
+### 1.1 Authoring Subset
 
-A generated template must not embed the author's machine paths. After initialization, a field may
-legitimately require a user-supplied absolute resource directory. Each configured root owns those
-values; changing the selected root must change the resources actually used.
+- **Allowed keywords:** `$schema`, `$id`, `$defs`, local `$ref`, `title`, `description`, `type` (a
+  type array such as `["string", "null"]` is the only way to allow null), `properties`,
+  `additionalProperties`, `required`, `items`, `minItems`, `maxItems`, `uniqueItems`, `enum`,
+  `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`,
+  `pattern`, `format` (annotation only), `default`, `examples` and `x-*`. No combinators,
+  `dependent*` or `patternProperties`: a rule that needs one is a cross-field check.
+- **Documents** are owner-written JSON files. **Assets** are owner-edited opaque files (`text`,
+  `lines` or `jsonl`) with `required` and `description`, reached by `cfg.asset(id)`. **Checks** list
+  existing validators as `path:function`, each a pure `(view) -> [message]`; nothing new is added
+  there.
+- **Leaves:** `x-scope` is `shared`, `per-user`, `per-machine` or `secret`. A leaf has a `default`
+  or is in its parent's `required`, never both; `description` is required, `x-doc` adds a paragraph.
+  `x-env` and `x-cli` name the single override of a field, never under a collection or an array, and
+  the CLI dest is unique. `x-path` is `companion`, `home` (`~` expanded) or `external` (tooling never
+  moves or writes it). `scaffold_skill.py --questions` prints this template.
+- **Groups:** an object without `x-optional` is always active, listed in its parent's `required`,
+  with no default. `x-optional: true` marks a capability that is off while absent.
+- **Values:** absence means the default. `null` only where the type allows it and the description
+  says what it means. Destinations and identities (channels, recipients, accounts, user agents) never
+  get defaults. Examples are synthetic only (`user1@example.com`, `AcmeCorp`, ZIP `10001`); `init`
+  never writes one and the loader never uses one. Config documents carry no comments.
+- **Versioning:** `schema_version` increases on any change to the accepted shape or to a behavioral
+  default.
 
-## Configuration lifecycle
+### 1.2 Stored and Effective Schema
 
-Acceptance is one real use with filled configs:
+The effective schema is the file as written. The stored schema, which validates a user's sparse
+overrides, is the same schema with every `required` removed; without combinators that changes only
+requiredness. `set`, `unset`, `init` and `migrate` validate against the stored schema; the loader
+and `doctor` against both.
 
-1. Initialize a companion root and run the doctor while required values are blank; it must report
-   NOT READY and name the missing fields.
-2. Fill the required fields and resources, then run the doctor again; it must select that root and
-   report READY.
-3. Use the skill once for real against that root and check the result. When switching matters,
-   initialize a second root, point the primary environment variable at it, and confirm the doctor
-   and the skill follow the selected root; an inherited product-specific override must not select
-   another root.
+## 2. User Config Layout
 
-Never change an honest doctor to pass a blank field merely to satisfy a generic gate. If a selected
-live capability needs credentials or a service that is unavailable, keep that capability unverified.
+### 2.1 Discovery
 
-## Explicit applicability
+`fleet_guards.runtime.companion_resolver(...).resolve_config_root(skill, explicit)` decides the
+root: `--config-dir`, then `<SKILL>_CONFIG` (both taken on trust), then `<SKILL>_DATA_DIR` only when
+its last segment is `data` and its parent proves itself as the companion, then the proven sibling
+`<skill>-config` (origin or `.companion` marker), else uninitialized. Every answer lies outside the
+source checkout. `init` writes only to a root named by `--config-dir` or `<SKILL>_CONFIG`.
 
-A skill with configuration has a root `config.contract.json` with integer `schema_version: 1`, a
-`repository_kind` of `skill`, `software` or `combined`, `configuration: settings`, a nonempty
-`rationale`, and `documentation` listing existing relative source documents. A skill without
-configuration has no `config.contract.json`; its runtime storage is declared in
-`storage.contract.json` alone. Repository kind controls presentation duties; configuration controls
-configuration applicability. The declaration belongs to the source and must agree with its actual consumers.
-Missing, unreadable or malformed declarations fail with UNKNOWN applicability and all eight rows.
-A keyword in prose or the absence of a familiar initializer never establishes applicability.
+### 2.2 Files
 
-For `settings`, the `settings` object declares:
-
-| Field | Meaning |
-|---|---|
-| `schema_document` | Relative existing document describing native types and required values |
-| `discovery_document` | Relative existing document naming the primary selection variable and aliases |
-| `environment` | Primary uppercase environment variable selected in A/B probes |
-| `aliases` | Array of distinct supported uppercase aliases; may be empty |
-| `precedence` | Nonempty ordered array explaining the actual selection order |
-| `required_fields` | Nonempty array of required native field paths for the selected capability |
-| `initializer` | Object with relative `.py` or `.ps1` `path` and string-array `args`, containing exactly one `{output}` placeholder |
-| `doctor` | Object with relative `.py` or `.ps1` `path` and string-array `args`; selects the root through the declared environment |
-
-The scaffolder generates these declarations; its generic doctor still proves template structure
-only, so capability-specific E3 and E5 remain incomplete. The checker still reads the older
-`runtime-storage-only` and `none` values (E1-E7 NOT_APPLICABLE, E8 checked when a storage contract
-exists); migrating such a repository deletes its `config.contract.json`.
-
-## Checker behavior
-
-```bash
-python scripts/check_config_conformance.py TOOL_REPO --no-run
-python scripts/check_config_conformance.py TOOL_REPO --run-synthetic --config-a SYNTHETIC_ROOT/A --config-b SYNTHETIC_ROOT/B --synthetic-root SYNTHETIC_ROOT
+```
+<skill>-config/
+  .companion            resolver marker, written by init
+  .skill-config.json    stamp: {"skill": "...", "schema_version": N, "release": "vX.Y.Z"}
+  config/...            declared documents and assets; overrides only
+  secrets/README.md     names and accepted sources, never values (when secrets are declared)
+  secrets/...           ignored unless a private repository deliberately tracks them
+  automation/tasks.local.json
+  data/                 DATA under the storage contract
 ```
 
-Native initializers that require versioned storage also receive `--template-a` and
-`--template-b`, naming two prepared ordinary Git repositories with committed empty histories and
-no working files. All four directories, including the configured A/B roots, must be distinct,
-nonoverlapping children of `--synthetic-root` and separate from the source. The checker does
-not initialize Git, and inherited global Git configuration stays disabled.
+### 2.3 Secrets
 
-The default and `--no-run` execute no initializer or doctor. Static E1/E2/E6/E7/E8 results check
-declarations, referenced files and representative ignore behavior, not semantic completeness or
-configured readiness. E3 reports whether native entrypoints exist but remains NOT_RUN until blank
-required configuration is tested; E4/E5 remain NOT_RUN. Any failure exits 1; applicable unmeasured
-requirements exit 2. All applicable measured checks passing exits 0 without asserting live readiness.
+A secret is a name in `x-config.secrets` with ordered `sources`: `env:NAME` or
+`artifact:<artifact-id>[#KEY]` (KEY in a JSON or `.env` file). The first present source wins;
+`cfg.secret(name)` is the only resolver, inside the run. The loader never runs a program; a launcher
+that needs a vault resolves the value and injects env. A field that selects among credentials is
+`x-scope: secret` and `$ref: "#/$defs/secret_ref"`, a pattern that admits only those two forms.
+Diagnostics name the document, pointer (dynamic segments as `*`), keyword and types, never a value.
 
-`--run-synthetic` is explicit authorization to execute previously inspected fixture-safe entrypoints.
-Review the native scripts first. This is not an OS sandbox: scripts must confine
-their work to generated fixtures, and must not invoke live models, services, credentials or producers.
-The runner clears inherited credentials, selection aliases and user config, uses a temporary or
-explicit generated home, and bounds template snapshots to 1024 files and 8 MiB. Each subprocess
-defaults to 30 seconds; inspected native setup may request `--subprocess-timeout` up to 300 seconds. Python
-runs directly; PowerShell runs without profiles or interactive input. Missing interpreters fail visibly.
+## 3. Runtime Loader
 
-E4 compares two nonempty generated working trees byte for byte. Only an ordinary root `.git`
-directory is excluded from these comparisons; linked and nested Git administration is refused.
-The comparison does not establish Git metadata integrity. E3 runs the blank template doctor and
-requires nonzero status, exact selected root, explicit NOT READY and a required-field diagnosis.
-A generic TEMPLATE CONFORMS result remains unmeasured. E5 requires two distinct existing roots
-inside the explicitly reviewed synthetic directory. Each doctor must select its exact root, report
-READY with exit zero and leave configuration bytes unchanged. Missing A/B fixtures stay
-`configuration_required`; the checker never fills settings from a real installation.
+`skills/<name>/scripts/skill_config.py` (read-only) and `config_cli.py` (owner verbs `where`,
+`init`, `set`, `unset`, `show`, `doctor`, `migrate`) are Derived copies of
+[assets/config](../assets/config/) under the header `generated: skill-config loader v<N>`. Skills
+call `load_config(__file__, cli=vars(args))` with `argparse.SUPPRESS` defaults, then `cfg.get`,
+`cfg.collection`, `cfg.path`, `cfg.secret`, `cfg.asset` and `cfg.env`.
 
-Native doctor output may be JSON with Boolean `ready` (or `status: ready/not_ready`) and one
-absolute `resolved_root`, `config_root` or `config_dir`; redundant identical aliases are allowed,
-while conflicting states or roots are
-rejected. Existing text output may use one `RESOLVED: PATH` or `resolved via SOURCE -> PATH` line,
-plus explicit `READY:` or `NOT READY:`. Exit zero or schema-valid output alone cannot prove readiness.
-The blank-template probe is not exhaustive field or capability coverage; the real use above is
-the acceptance. Timeouts and inspection errors
-retain complete rows and cannot become an applicability exemption.
+Load order: resolve and classify the root (the stamp must be current, or behind by identity steps
+only), parse present documents, check them against the stored schema, merge declared env then
+passed flags (parsed by the field's type; env cannot set null), materialize always-active groups and
+fill defaults (objects merge by key, arrays and scalars replace), validate the effective view, run
+`checks`, freeze. Failures raise `ConfigError` (with the fix), `Uninitialized` (only read-only
+callers may exit 0 on it) or `ConfigVersionError`; scheduled runs exit 75 and write nothing. There is
+no fallback to repository files, examples or the home directory. `set` and `unset` change the raw
+document only and write it atomically.
 
-## Scheduled tasks
+## 4. Generated Docs
 
-A skill that needs recurring work declares it in its own `automation/tasks.json`, using only
-`${SKILL_ROOT}`, `${COMPANION_ROOT}` and `%NAME%` references, and its companion may hold
-`automation/tasks.local.json` for machine choices; declare that override in `storage.contract.json`.
-background-task-core `install-skill` creates the declared tasks when the skill is installed, so no
-task is registered by hand or declared a second time elsewhere. The manifest fields are defined in
-background-task-core `docs/skill-tasks.md`. A skill without scheduled work ships no manifest.
+`scripts/render_docs.py <repo>` renders every Derived block; nobody writes a field table by hand.
+CONFIG.md exists exactly when the schema does, with the blocks `config-setup`, `config-documents`,
+`config-fields`, `config-assets`, `config-secrets`, `config-env` and `config-versions`; prose around
+them covers workflows only. It also renders the README badge block and the CONFIG.md link. SKILL.md
+says when to read CONFIG.md. `tools/make_fixtures.py` writes `<file>.example` per document from the
+schema's `examples`.
 
-## Storage and documentation
+## 5. Versioned Migrations
 
-Keep `storage.contract.json` in the main tool repository so the permitted companion contents are
-reviewable with their producers and consumers. It contains `schema_version: 1`, a nonempty `tool`
-identity and a nonempty `artifacts` array. Each artifact requires these nonempty string fields:
+`classify(root)`: a stamp for another skill is wrong-skill; a stamp is current, behind or ahead; no
+stamp with a `legacy_markers` match is legacy; only `.git`, README, `.gitignore`, `.gitattributes`,
+`.companion`, `secrets/`, `automation/` and a `data/` with nothing declared is empty; anything else
+is unrecognized. `init` works on empty only; `migrate` on legacy (from 0) and behind.
 
-- `artifact_id`: unique stable identifier.
-- `path_pattern`: relative POSIX path or bounded glob inside the companion; no absolute paths,
-  traversal, repository metadata or unrestricted catch-all patterns.
-- `purpose`: why this artifact is necessary.
-- `schema`: the applicable domain schema, including its version when relevant.
-- `producer`: the operation allowed to create or update it.
-- `consumer_or_final_deliverable`: the actual consumer or required final deliverable.
-- `rebuild_or_restore`: the supported reconstruction or restoration procedure.
+```json
+{"transitions": [
+  {"from": 0, "to": 1, "kind": "transform", "module": "0001_from_legacy.py", "summary": "Adopt config.schema.json",
+   "legacy_markers": ["registry.json"], "sources": ["registry.json"], "retire": ["/schedule"],
+   "legacy_env": ["EXAMPLE_SKILL_POLICY"], "data_moves": [{"from": "data/data/eval", "to": "data/eval"}]},
+  {"from": 1, "to": 2, "kind": "identity", "summary": "Add optional digest group"},
+  {"from": 2, "to": 3, "kind": "transform", "summary": "Raise default min_score",
+   "default_changes": [{"pointer": "settings/scoring/min_score", "old": 0.6, "new": 0.7, "existing": "keep"}]}]}
+```
 
-Each artifact also requires `retention_rule`, with a `class` of `core`, `rebuildable` or `retired`
-and a nonempty `rule` naming the condition for keeping, replacing or retiring it. Optional
-`max_bytes` values must be positive integers; they bound working-data bytes across the companion
-or for one artifact, excluding Git metadata. Git administration size is reported separately.
-Declare core structured runtime records plus the minimum necessary configuration, recovery
-instructions and final deliverables. A PRIVATE repository does not make development history,
-intermediate reports or obsolete snapshots necessary to retain.
+- Transitions are contiguous from 0; an intentional no-op is an `identity` step.
+- A `module` (in `config/migrations/`) exports a pure `migrate(tree, ctx) -> tree` over
+  `{companion path: parsed content}`; a file absent from the result is consumed.
+- `retire` lists source pointers dropped on purpose; every other unmatched source pointer is reported.
+- `default_changes`: `keep` writes the old default where the user had no value, `inherit` takes the
+  new one. A set `legacy_env` variable whose value no file holds is a conflict; so is an existing
+  `data_moves` target. Migrations hold no real values; there are no down migrations.
 
-Write only declared, non-retired artifacts, into the companion and outside the source tree.
-Writers do not prove PRIVATE publication at runtime; the repository's `.githooks` shims enforce it at commit time, and
-`storage_contract.py check` reports undeclared paths. Undeclared or retired artifacts must not be written. Existing undeclared paths require review and are not
-deleted by default. A retention class does not itself authorize deletion: verify that producers,
-consumers and active recovery needs permit retirement before applying a reviewed removal plan.
-The scaffold contract covers the generated configuration skeleton, per-tool templates and minimal
-recovery files, with a 64 MiB working-data budget excluding Git metadata. Exceeding the budget is
-reported; it does not authorize deletion. Review a different budget when the declared capability needs one.
-Declare capability-specific artifacts before adding their writers.
+`migrate` prints its plan (transitions, file operations, unmatched pointers, moves, set legacy env
+names, stored-schema result) and never values. `--apply` needs every path it reads, writes, moves or
+removes to be tracked and clean, writes in place, stages with git, never commits, and prints the
+undo command and the message `Migrate config to schema N` with `Skill-Release` and
+`Previous-Release` trailers (`--previous-release` is required for a legacy companion). The owner
+reviews `git diff --cached` and commits. `doctor` reports readiness separately; the first real run in
+its own launcher is the readiness that counts.
 
-E8 validates this declaration through the pinned Guards `storage_contract.validate_contract(repo)`
-API; the Smith module is a thin adapter. It does not read
-the companion, prove its visibility or execute the referenced domain schemas. Actual storage and
-PRIVATE-repository checks remain separate from this static schema result.
+## 6. Badges and the Companion README
 
-The companion must be separate from the public tool repository. Version the declared required
-artifacts in that PRIVATE companion; do not put them in an unversioned loose directory. Real credentials must
-never enter the public tool repository. Generated `.gitignore` rules such as `secrets/*` and
-`*.env` protect against accidental staging while retaining synthetic templates and a secrets README.
-The operator may deliberately include selected credentials in a verified PRIVATE companion's
-versioned backup, or back them up separately. Document that choice and its restore procedure in
-the companion. Ignore rules do not prevent explicit tracking, and the generic doctor does not
-verify tracked contents or remote visibility. Verify effective push destinations before storing
-real credentials; committed credentials remain in history and must themselves be rotated.
-Never echo secret values in reports.
+`assets/catalog/catalog.json` `badges` holds the ordered main and companion rows. Main: Claude Code
+Skill, Version, License, Config Schema, `.skill-profile.json` `badges[]`, and Built with skill-smith
+only on a positive, readable attribution decision for a same-owner repository (an unreadable list
+removes it and prints "attribution unresolved"). Companion: companion of the main skill (linked only
+when both repositories have the same owner), Private or plain Companion, Config Schema from the
+committed stamp, Tasks. `scripts/companion_readme.py` renders the badges and the Configuration,
+Layout and Tasks blocks from declarations only; presence and readiness belong to `doctor`.
 
-The settings reference names the environment variable and fallback order and shows
-`init -> fill required values -> doctor` plus switching. The README links it in one line. The
-scaffolder's `configuration` profile answer emits a starting reference and scripts; the skill author still
-implements and verifies capability-specific readiness, and one real use of a configured skill is
-its acceptance.
+## 7. `.skill-profile.json`
+
+It replaces a root `profile.json` selection record; its shape is
+[skill-profile.schema.json](../assets/catalog/skill-profile.schema.json). A schema's presence is the
+positive configuration decision; `configuration` is written only for `none` or `pending`, each with
+`why` and `reopen`. `render_docs.py` renames a legacy record whose keys are a subset of selected,
+pending and declined; skill data named `profile.json` is never touched.
+
+## 8. Checks (Reports, No New Gates)
+
+`scripts/config_contract.py` checks `x-config` against the descriptor, the root against the
+2020-12 metaschema, the keyword subset, every leaf's scope, description and default-or-required,
+always-active groups in `required`, unique overrides and none under collections, a storage row per
+document, asset and `artifact:` source with matching collection shape, existing `checks` paths, and
+contiguous migrations ending at `schema_version`. `scripts/check_config_conformance.py <repo>`
+reports schema valid, loader current, CONFIG.md current, migrations contiguous and applicability
+(N/A for a recorded `none` with no reader; a discrepancy for readers without a schema; `legacy` while
+`config.contract.json` remains). `--inventory` lists observed and unresolved readers as a migration
+aid, never proof. `check_conformance.py` includes these plus example validation and Derived-block
+drift. `bump_version.py` prints schema changes, transitions and changed defaults for the notes and
+re-renders the Version and Config Schema badges.
+
+## 9. Converting a Repository
+
+1. Design the schema from capabilities; map every legacy input to a field, asset, secret, DATA or
+   retired. Run `--inventory` and close its unresolved list by reading task argv, launchers and
+   callers. A setting enters the schema only in the change that makes code read it.
+2. Move defaults into the schema (never destinations or identities), wire the loader, set argparse
+   to `SUPPRESS`, declare every env var, and move every skill write of a config value into DATA.
+3. Write `migrations.json` and its module; change storage rows and task argv in the same release.
+4. Run `render_docs.py`, then release with `bump_version.py`.
+5. Rehearse on a private clone with `--config-dir`: `migrate`, `migrate --apply`, commit, `doctor`,
+   one real run.
+6. Cut over: record the installed release, pause and drain callers, install the tag, `migrate
+   --apply --previous-release <it>`, commit, `companion_readme.py`, commit, push, one real run
+   through its launcher, resume.

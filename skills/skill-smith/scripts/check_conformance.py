@@ -4,9 +4,11 @@
 Usage:  python check_conformance.py <repo_dir>
 
 Checks what keeps a repository true, not its form: SKILL.md metadata, size and pointers,
-`plugin.json` fields, version agreement, contract validity, placeholder text, PHILOSOPHY.md and
-that each document selected in profile.json meets its catalog contract, plus the privacy
-checks run from the local fleet-guards and fleet-style checkouts. The provenance mark is a WARN.
+`plugin.json` fields, version agreement, contract validity, the config schema with its vendored
+loader and synthetic examples, Derived blocks in sync (README badges, CONFIG.md), placeholder text,
+PHILOSOPHY.md and that each document selected in .skill-profile.json meets its catalog contract,
+plus the privacy checks run from the local fleet-guards and fleet-style checkouts. The provenance
+mark and the configuration applicability are WARNs.
 
 PASS holds; WARN is real but not blocking; FAIL is fixable by an edit and exits 1. A check that
 does not apply prints a `note:` line and is not counted, so "clean" and "not checked" differ.
@@ -194,8 +196,23 @@ def check_selection(root):
     except ValueError as exc:
         check(artifact_catalog.PROFILE + " valid", False, str(exc))
         return
-    if not os.path.isfile(os.path.join(root, artifact_catalog.PROFILE)):
+    record = os.path.join(root, artifact_catalog.PROFILE)
+    if artifact_catalog.legacy_profile(root):
+        both = os.path.isfile(record)
+        check(artifact_catalog.PROFILE + " name", False if both else WARN,
+              "both profile.json and .skill-profile.json exist" if both
+              else "rename profile.json with scripts/render_docs.py")
+    elif not os.path.isfile(record):
         note("%s absent: no optional documents selected" % artifact_catalog.PROFILE)
+    else:
+        try:
+            from jsonschema import Draft202012Validator
+            with open(os.path.join(artifact_catalog.ASSETS, "skill-profile.schema.json"), encoding="utf-8") as f:
+                errors = list(Draft202012Validator(json.load(f)).iter_errors(profile))
+            check(artifact_catalog.PROFILE + " matches its schema", not errors,
+                  "; ".join("%s %s" % ("/".join(map(str, e.absolute_path)), e.validator) for e in errors[:4]))
+        except ImportError:
+            note("jsonschema absent: %s shape not checked" % artifact_catalog.PROFILE)
     problems = []
     for doc, meta in profile["selected"].items():
         path = os.path.join(root, *doc.rstrip("/").split("/"))
@@ -210,8 +227,10 @@ def check_selection(root):
             bad = [l for l in items if not artifact_catalog.ROADMAP_ITEM.match(l) or "Done when:" not in l]
             if not items or bad:
                 problems.append("ROADMAP.md needs '- **R<n>** intent. Done when: check' items")
+        elif doc == "CONFIG.md" and os.path.isfile(os.path.join(root, "config.schema.json")):
+            problems.append("CONFIG.md is derived from config.schema.json; remove its selected entry")
         elif doc == "CONFIG.md" and not os.path.isfile(os.path.join(root, "config.contract.json")):
-            problems.append("CONFIG.md without config.contract.json")
+            problems.append("CONFIG.md without config.schema.json")
         elif doc == "DATA.md" and not os.path.isfile(os.path.join(root, "storage.contract.json")):
             problems.append("DATA.md without storage.contract.json")
         elif doc == "README_CN.md" and (re.search(r"^\s*\|", text, re.M) or "```" in text):
@@ -294,19 +313,11 @@ def check_manifest_and_versions(root, owner):
               "" if tagged else "no v tag: tag the first release, or cut a baseline with bump_version.py --baseline")
 
 
-# --- contracts ------------------------------------------------------------------------------------
+# --- contracts and configuration -------------------------------------------------------------------
 def check_contracts(root):
-    for name in ("config.contract.json", "storage.contract.json"):
-        if not os.path.isfile(os.path.join(root, name)):
-            note("%s absent; not checked" % name)
+    if not os.path.isfile(os.path.join(root, "storage.contract.json")):
+        note("storage.contract.json absent; not checked")
     try:
-        if os.path.isfile(os.path.join(root, "config.contract.json")):
-            import config_contract
-            try:
-                config_contract.load(root)
-                check("config.contract.json valid", True)
-            except (OSError, ValueError) as exc:
-                check("config.contract.json valid", False, str(exc))
         if os.path.isfile(os.path.join(root, "storage.contract.json")):
             from fleet_guards.runtime import storage_contract
             try:
@@ -317,6 +328,60 @@ def check_contracts(root):
     except ImportError as exc:
         check("contract validators importable", False,
               '%s; run: pip install -e "$(git config --get fleet.guards)"' % exc)
+    if os.path.isfile(os.path.join(root, "config.contract.json")):
+        check("config.contract.json converted", WARN,
+              "config.schema.json replaces it (reference/config-spec.md section 9)")
+
+
+def check_configuration(root):
+    import check_config_conformance as ccc
+    import render_docs
+    schema_path = os.path.join(root, "config.schema.json")
+    schema = render_docs.load_json(schema_path) if os.path.isfile(schema_path) else None
+    state, detail = ccc.applicability(root, schema)
+    check("configuration applicability", True if state == "PASS" else WARN, detail if state != "PASS" else "")
+    present = os.path.isfile(os.path.join(root, "CONFIG.md"))
+    legacy = os.path.isfile(os.path.join(root, "config.contract.json"))
+    check("CONFIG.md exists exactly when config.schema.json does",
+          True if present == bool(schema) else (WARN if legacy else False),
+          "" if present == bool(schema) else ("run scripts/render_docs.py" if schema
+                                              else "delete CONFIG.md or add the schema"))
+    if schema:
+        import config_contract
+        problems = config_contract.problems(root)
+        check("config.schema.json valid", not problems, "; ".join(problems[:6]))
+        stale = ccc.loader_current(root, schema.get("x-config", {}).get("skill", ""))
+        check("vendored config loader current", not stale, "regenerate: " + ", ".join(stale) if stale else "")
+        if not problems:
+            check_examples(root, config_contract.template().Skill(schema_path))
+    try:
+        drift = [rel for rel, _o, _n in render_docs.planned(root)]
+    except Exception as exc:  # noqa: BLE001  report, never crash the checker
+        drift = ["unrenderable (%s)" % type(exc).__name__]
+    converted = "<!-- generated:badges -->" in (read(os.path.join(root, "README.md")) or "")
+    check("Derived blocks current (badges, CONFIG.md)", True if not drift else (False if converted else WARN),
+          ("run scripts/render_docs.py: " + ", ".join(drift)) if drift else "")
+
+
+def check_examples(root, skill):
+    """Each synthetic `<document file>.example` validates against the stored schema."""
+    found = 0
+    for doc in skill.documents():
+        name = os.path.basename(skill.doc_pattern(doc)).replace("*", doc) + ".example"
+        path = os.path.join(root, name)
+        if not os.path.isfile(path):
+            continue
+        found += 1
+        try:
+            with open(path, encoding="utf-8") as f:
+                value = json.load(f)
+        except ValueError:
+            check("example validates: " + name, False, "not valid JSON")
+            continue
+        problems = skill.problems({doc: {"example": value} if skill.is_collection(doc) else value}, stored=True)
+        check("example validates: " + name, not problems, "; ".join(problems[:4]))
+    if not found:
+        note("no config example fixtures; tools/make_fixtures.py writes them from the schema's examples")
 
 
 # --- privacy: run the fleet-guards and fleet-style checks -----------------------------------------
@@ -363,6 +428,11 @@ def check_provenance(root, owner):
     if name == "skill-smith":
         check("provenance: CITATION.cff", True if cff.startswith("cff-version:") else WARN)
         return
+    import render_docs
+    decision, detail = render_docs.attribution(root)
+    if decision != "yes":
+        note("provenance not expected: %s" % detail)
+        return
     readme = read(os.path.join(root, "README.md")) or ""
     readme_cn = read(os.path.join(root, "README_CN.md"))
     missing = [part for part, ok in (
@@ -384,6 +454,7 @@ def main(root):
     check_selection(root)
     check_manifest_and_versions(root, owner)
     check_contracts(root)
+    check_configuration(root)
     check_privacy(root)
     check_provenance(root, owner)
 

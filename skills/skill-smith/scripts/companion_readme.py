@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
-"""Write a companion repository's README.md from its main repository's DATA declarations.
+"""Write a companion repository's README.md from its main repository's declarations.
 
-The layout table comes from the main repository's storage.contract.json (path_pattern, purpose,
-producer), or from the `data` list of its .dataclass.json when no contract exists. The command also
-lists top-level companion entries the main repository does not declare, flags transient ones, and
-writes the baseline .gitignore when the companion has none. It never deletes anything.
-See reference/companion-repo.md.
+Generated blocks, all from declarations and none from what happens to exist on disk:
+- `badges`: the companion row of the catalog badge rules (companion of, visibility, config schema
+  from the committed stamp, task count).
+- `companion-configuration`: every declared document, asset and secret with path, purpose,
+  required or optional, and setup command (from config.schema.json and storage.contract.json).
+- `companion-layout`: the DATA rows of storage.contract.json (or the `data` list of .dataclass.json).
+- `companion-tasks`: only when the main repository declares tasks.
+Hand-written purpose lines and runbook pointers stay outside the markers; on first conversion the
+old prose is moved below them. Presence and readiness belong to `config_cli.py doctor`, never here.
+Also writes the baseline .gitignore when the companion has none, and lists top-level companion
+entries the main repository does not declare. It never deletes anything. See
+reference/companion-repo.md.
 
 Usage:
   python companion_readme.py <main-repo> <companion-repo> [--check]
 
 --check writes nothing and exits 1 when the README differs or an undeclared entry exists.
-Stdlib only.
 """
 import argparse
 import fnmatch
-import json
 import os
 import re
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import render_docs  # noqa: E402
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "companion")
 BASELINE = {".git", "README.md", ".gitignore", ".gitattributes", ".companion"}
 TRANSIENT = ("__pycache__", ".pytest_cache", ".scratch", ".staging", ".runtime-tmp", "scratch",
              "tmp", "temp", "*.tmp", "*.log", "*.stackdump", "*.lock", "*.stamp")
+OLD_GENERATED = re.compile(r"\n## Layout\n\nGenerated from `")
 
 
 def asset(name):
@@ -32,36 +40,113 @@ def asset(name):
         return f.read()
 
 
-def origin(root):
-    p = subprocess.run(["git", "remote", "get-url", "origin"], cwd=root, capture_output=True, text=True)
-    m = re.search(r"[:/]([A-Za-z0-9-]+)/([^/:]+?)(?:\.git)?/?\s*$", p.stdout.strip()) if p.returncode == 0 else None
-    return (m.group(1), m.group(2)) if m else (None, None)
-
-
-def load_json(path):
-    if not os.path.isfile(path):
-        return None
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
-
-
-def cell(text):
-    return " ".join(str(text or "").split()).replace("|", "\\|")
+cell = render_docs.cell
 
 
 def declarations(main):
-    """Return (source file name, [(pattern, purpose, producer)])."""
-    contract = load_json(os.path.join(main, "storage.contract.json"))
+    """[(pattern, purpose, producer, artifact_id or None)] from the storage contract or .dataclass.json."""
+    contract = render_docs.load_json(os.path.join(main, "storage.contract.json"))
     if contract and contract.get("artifacts"):
-        rows = [(a["path_pattern"], a.get("purpose", ""), a.get("producer", ""))
+        return [(a["path_pattern"], a.get("purpose", ""), a.get("producer", ""), a["artifact_id"])
                 for a in contract["artifacts"]]
-        return "storage.contract.json", rows
-    dataclass = load_json(os.path.join(main, ".dataclass.json"))
+    dataclass = render_docs.load_json(os.path.join(main, ".dataclass.json"))
     if dataclass and dataclass.get("data"):
-        return ".dataclass.json", [(p, "DATA declared by the main repository", "main repository runtime")
-                                   for p in dataclass["data"]]
+        return [(p, "DATA declared by the main repository", "main repository runtime", None)
+                for p in dataclass["data"]]
     raise SystemExit("REFUSED: %s declares no DATA (no storage.contract.json artifacts and no "
                      ".dataclass.json data list); declare it there first." % main)
+
+
+def config_rows(main):
+    """(rows of the configuration table, artifact ids they cover)."""
+    if not os.path.isfile(os.path.join(main, "config.schema.json")):
+        return [], set()
+    skill = render_docs._skill(main)
+    x, rows, used = skill.x, [], set()
+    required = {doc for doc, _p, _n in skill.required_without_default()}
+    for doc, spec in x.get("documents", {}).items():
+        row = skill.rows[spec["artifact"]]
+        used.add(spec["artifact"])
+        node = skill.resolve(skill.schema["properties"][doc])
+        need = "optional" if node.get("x-optional") else ("required values" if doc in required else "defaults apply")
+        rows.append("| `%s` | %s | %s | `%s set %s ...` |" % (row["path_pattern"], cell(row["purpose"]), need,
+                                                           os.path.basename(x.get("commands", {}).get("cli", "config_cli.py")), doc))
+    for aid, spec in x.get("assets", {}).items():
+        used.add(spec["artifact"])
+        rows.append("| `%s` | %s | %s | write the file |" % (skill.rows[spec["artifact"]]["path_pattern"],
+                                                           cell(spec["description"]), "required" if spec["required"] else "optional"))
+    for name, spec in x.get("secrets", {}).items():
+        for source in spec["sources"]:
+            if source.startswith("artifact:"):
+                artifact, _, key = source[len("artifact:"):].partition("#")
+                used.add(artifact)
+                rows.append("| `%s` | Secret `%s`: %s | first present source wins | write %s |" % (
+                    skill.rows[artifact]["path_pattern"], name, cell(spec["description"]),
+                    "key `%s`" % key if key else "the value"))
+            else:
+                rows.append("| env `%s` | Secret `%s`: %s | first present source wins | set it in the launcher |" % (
+                    source[4:], name, cell(spec["description"])))
+    for rid in ("config-stamp",):
+        if rid in skill.rows:
+            used.add(rid)
+    return rows, used
+
+
+def render_blocks(main, companion, rows):
+    main_name = os.path.basename(os.path.abspath(main))
+    m_owner, m_repo = render_docs.origin(main)
+    blocks = {"badges": render_docs.companion_badges(main, companion)}
+    conf, used = config_rows(main)
+    cli = "skills/%s/scripts/config_cli.py" % (m_repo or main_name)
+    if conf:
+        blocks["companion-configuration"] = "\n".join(
+            ["## Configuration", "", "Declared by `config.schema.json` in %s; `python %s doctor` reports what is present "
+             "and ready." % (m_repo or main_name, cli), "",
+             "| Path | Purpose | Needs | Setup |", "|---|---|---|---|"] + conf)
+    layout = [r for r in rows if r[3] not in used]
+    blocks["companion-layout"] = "\n".join(
+        ["## Layout", "", "Generated from the storage contract of %s. Any top-level entry not listed here is "
+         "declared there or removed." % (m_repo or main_name), "",
+         "| Path | What It Holds | Written By |", "|---|---|---|"]
+        + ["| `%s` | %s | %s |" % (cell(p), cell(w), cell(b)) for p, w, b, _a in layout]
+        + ["", "## Sync and Privacy", "",
+           "Writers commit DATA here and push to the private remote. This repository holds real data: keep it "
+           "PRIVATE and never copy its files into %s." % (m_repo or main_name)])
+    tasks = (render_docs.load_json(os.path.join(main, "automation", "tasks.json")) or {}).get("tasks") or []
+    if tasks:
+        blocks["companion-tasks"] = "\n".join(
+            ["## Tasks", "", "Declared in `automation/tasks.json` of %s; machine choices go in "
+             "`automation/tasks.local.json` here." % (m_repo or main_name), ""]
+            + ["- `%s` (%s): %s" % (t["id"], cell((t.get("trigger") or {}).get("type", "")) + (
+                " %s" % t["trigger"]["at"] if (t.get("trigger") or {}).get("at") else ""), cell(t.get("purpose", "")))
+               for t in tasks])
+    return blocks
+
+
+def render(main, companion, rows, current):
+    m_owner, m_repo = render_docs.origin(main)
+    c_owner, c_repo = render_docs.origin(companion)
+    same = bool(m_owner and c_owner and m_owner.lower() == c_owner.lower())
+    main_name = m_repo or os.path.basename(os.path.abspath(main))
+    comp_name = c_repo or os.path.basename(os.path.abspath(companion))
+    main_ref = ("[%s](https://github.com/%s/%s)" % (main_name, m_owner, main_name)) if same else main_name
+    blocks = render_blocks(main, companion, rows)
+    if current is None or OLD_GENERATED.search(current):
+        current = None
+    if current is None or "<!-- generated:" not in current:
+        prose = "" if current is None else "\n" + re.sub(r"^# [^\n]*\n+", "", current).strip() + "\n"
+        text = "# %s\n\n%s\n\nPrivate companion data for %s.\n" % (comp_name, render_docs.block("badges", blocks["badges"]), main_ref)
+        for name in ("companion-configuration", "companion-layout", "companion-tasks"):
+            if name in blocks:
+                text += "\n" + render_docs.block(name, blocks[name]) + "\n"
+        return text + prose
+    text = current
+    for name, body in blocks.items():
+        text = render_docs.put_block(text, name, body)
+    for name in ("companion-configuration", "companion-tasks"):
+        if name not in blocks:
+            text = re.sub(r"\n?<!-- generated:%s -->\n.*?<!-- /generated:%s -->\n?" % (name, name), "\n", text, flags=re.S)
+    return text
 
 
 def top_level(pattern):
@@ -80,43 +165,21 @@ def undeclared(companion, rows):
     return found
 
 
-def render(main, companion, rows, source):
-    main_name = os.path.basename(os.path.abspath(main))
-    m_owner, m_repo = origin(main)
-    c_owner, c_repo = origin(companion)
-    main_name = m_repo or main_name
-    comp_name = c_repo or os.path.basename(os.path.abspath(companion))
-    same = m_owner and c_owner and m_owner.lower() == c_owner.lower()
-    main_ref = ("[%s](https://github.com/%s/%s)" % (main_name, m_owner, main_name)) if same else main_name
-    config = load_json(os.path.join(main, "config.contract.json")) or {}
-    env = (config.get("settings") or {}).get("environment") or main_name.upper().replace("-", "_") + "_CONFIG"
-    sync = ("Writers commit DATA here and push to the private remote after each change. Restore by "
-            "cloning this repository and setting `%s` to the clone." % env)
-    table = "\n".join("| `%s` | %s | %s |" % (cell(p), cell(w), cell(b)) for p, w, b in rows)
-    return (asset("README.md.tmpl")
-            .replace("__COMPANION__", comp_name)
-            .replace("__PURPOSE__", "Private companion data for %s." % main_ref)
-            .replace("__SOURCE__", "`%s`" % source)
-            .replace("__MAIN__", main_name)
-            .replace("__ROWS__", table)
-            .replace("__SYNC__", sync))
-
-
 def main():
-    ap = argparse.ArgumentParser(description="Write a companion README from its main repository's contract.")
+    ap = argparse.ArgumentParser(description="Write a companion README from its main repository's declarations.")
     ap.add_argument("main")
     ap.add_argument("companion")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     main_root, comp = os.path.abspath(a.main), os.path.abspath(a.companion)
-    source, rows = declarations(main_root)
-    text = render(main_root, comp, rows, source)
+    rows = declarations(main_root)
     readme = os.path.join(comp, "README.md")
-    current = open(readme, encoding="utf-8").read() if os.path.isfile(readme) else None
+    current = render_docs.read(readme)
+    text = render(main_root, comp, rows, current)
     status = 0
     if a.check:
         if current != text:
-            print("README.md differs from the generated layout")
+            print("README.md differs from the generated blocks")
             status = 1
     elif current != text:
         with open(readme, "w", encoding="utf-8", newline="\n") as f:

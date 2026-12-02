@@ -7,10 +7,12 @@ The version's home is `.claude-plugin/plugin.json`. A release writes it, `pyproj
 tags the commit `vX.Y.Z`. It never pushes. See reference/repo-layout.md section 4.
 
 It also performs the release steps the artifact catalog assigns: `--done R3,R5` removes those
-ROADMAP items (and ROADMAP.md with its profile.json entry and README link when none remain), and
-it prints for the release author the open ROADMAP items, the SECURITY.md reporting route to
-confirm, commits under skills/ since the last tag, and documents whose watched paths changed since
-the last tag without them. Printouts never block.
+ROADMAP items (and ROADMAP.md with its .skill-profile.json entry and README link when none remain),
+and it re-renders the Version and Config Schema badges in README.md and README_CN.md. It prints for
+the release author the open ROADMAP items, the SECURITY.md reporting route to confirm, commits under
+skills/ since the last tag, documents whose watched paths changed since the last tag without them,
+and, when config.schema.json changed since the last tag, the schema version change, the new
+transitions and the changed defaults for the notes. Printouts never block.
 
 Usage:
   python bump_version.py <repo> patch|minor|major --notes NOTES.md [--done R1,R2]
@@ -35,6 +37,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_conformance import _PLACEHOLDER  # noqa: E402  placeholder detection has one home
 import artifact_catalog  # noqa: E402
+import render_docs  # noqa: E402
 
 SEMVER = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PLUGIN = ".claude-plugin/plugin.json"
@@ -132,6 +135,7 @@ def plan(root, part, notes, baseline, date):
     else:
         out = log.rstrip("\n") + "\n\n" + section
     edits.append((CHANGELOG, log, out.replace("\r\n", "\n").replace("\n", "\r\n") if "\r\n" in log else out))
+    edits += [(rel, old, text) for rel, old, text in render_docs.planned(root, "badges", version=new)]
     return cur, new, edits
 
 
@@ -192,12 +196,33 @@ def release_printout(root, last_tag):
         changed = git(root, "diff", "--name-only", last_tag, "HEAD", check=False).splitlines()
         for doc in artifact_catalog.stale_docs(root, changed):
             print("Look at %s: its watched paths changed since %s without it." % (doc, last_tag))
+    schema_notes(root, last_tag)
     items = [l.strip() for l in (read(os.path.join(root, "ROADMAP.md")) or "").splitlines()
              if artifact_catalog.ROADMAP_ITEM.match(l)]
     if items:
         print("Open ROADMAP items (pass --done for any this release ships):\n  " + "\n  ".join(items))
     if os.path.isfile(os.path.join(root, "SECURITY.md")):
         print("Confirm the reporting route in SECURITY.md still works.")
+
+
+def schema_notes(root, last_tag):
+    """Print the config schema changes since the last tag for the CHANGELOG notes."""
+    now = render_docs.load_json(os.path.join(root, "config.schema.json"))
+    if now is None:
+        return
+    before_text = git(root, "show", "%s:config.schema.json" % last_tag, check=False) if last_tag else ""
+    if before_text.strip() == json.dumps(now) or (before_text and json.loads(before_text) == now):
+        return
+    old = json.loads(before_text)["x-config"]["schema_version"] if before_text else 0
+    new = now["x-config"]["schema_version"]
+    print("Config schema changed since %s: version %d -> %d (state it in the notes)." % (last_tag or "the start", old, new))
+    path = os.path.join(root, "skills", now["x-config"]["skill"], "config", "migrations.json")
+    for t in (render_docs.load_json(path) or {}).get("transitions", []):
+        if t["to"] > old:
+            print("  %d->%d %s: %s" % (t["from"], t["to"], t["kind"], t["summary"]))
+            for dc in t.get("default_changes", []):
+                print("    default %s: %s -> %s, existing companions %s" % (
+                    dc["pointer"], json.dumps(dc["old"]), json.dumps(dc["new"]), dc["existing"]))
 
 
 def main(argv=None):
@@ -232,6 +257,12 @@ def main(argv=None):
         cur, new, edits = plan(root, a.part, notes, a.baseline, datetime.date.today().isoformat())
         if done:
             edits += roadmap_edits(root, done)
+        merged = {}
+        for rel, old, text in edits:
+            if rel in merged and text is not None:
+                text = render_docs.with_badges(text, render_docs.main_badges(root, new))
+            merged[rel] = (merged[rel][0] if rel in merged else old, text)
+        edits = [(rel, old, text) for rel, (old, text) in merged.items()]
     except ValueError as exc:
         print("REFUSING: %s" % exc)
         return 1

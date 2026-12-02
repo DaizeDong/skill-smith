@@ -7,9 +7,12 @@ the storage contract format is in [storage-contract.md](storage-contract.md).
 ## What a Companion Is
 
 A companion is a PRIVATE repository that holds the DATA its main repository declares: real run
-output, real configuration and the records a writer appends. The main repository's
+output, the owner's configuration and the records a writer appends. The main repository's
 `storage.contract.json` (or the `data` list of its `.dataclass.json`) is the only definition of what
-may live there. The companion never defines its own layout.
+may live there, and its `config.schema.json` the only definition of the configuration. The companion
+never defines its own layout. Configuration files, the `.companion` marker and the
+`.skill-config.json` stamp are written by the skill's `config_cli.py`
+([config-spec.md](config-spec.md) section 2).
 
 ## Name and Description
 
@@ -19,14 +22,17 @@ may live there. The companion never defines its own layout.
 
 ## README
 
-English only, generated, under about 40 lines:
+English only, generated from declarations, never from what happens to exist on disk:
 
-1. `# <companion name>`
-2. One line: `Private companion data for <main>.`
-3. `## Layout`: a table of Path, What It Holds and Written By, one row per declared artifact,
-   taken from `path_pattern`, `purpose` and `producer`.
-4. `## Sync and Backup`: one or two lines on committing, pushing and restoring.
-5. `## Privacy`: keep the repository PRIVATE and never copy its files into the main repository.
+1. `# <companion name>`, then the badge block: companion of the main skill, Private (or plain
+   Companion), Config Schema from the committed stamp, Tasks.
+2. One line: `Private companion data for <main>.` Hand-written purpose lines and runbook pointers
+   stay outside the generated markers.
+3. `## Configuration`: every declared document, asset and secret with path, purpose, need and setup
+   command (when the main repository has `config.schema.json`).
+4. `## Layout`: the DATA rows (Path, What It Holds, Written By), then sync and privacy: keep the
+   repository PRIVATE and never copy its files into the main repository.
+5. `## Tasks`: only when the main repository declares tasks.
 
 Generate it rather than writing it:
 
@@ -42,7 +48,8 @@ the README holds belong in the main repository's documentation, not in the compa
 ## Layout Rule
 
 - Every top-level entry is declared by the main repository's contract, or is one of `README.md`,
-  `.gitignore`, `.gitattributes` and `.companion`.
+  `.gitignore`, `.gitattributes` and `.companion`. Render the README after a migration commit so its
+  schema badge reads the new stamp.
 - An undeclared entry is either declared (change the contract in the main repository, then
   regenerate the README) or removed. The generator lists undeclared entries and never deletes.
 - Transient files never live in a companion: caches, scratch and staging directories, temporary
