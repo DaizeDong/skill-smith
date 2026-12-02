@@ -4,7 +4,8 @@
 Usage:  python check_conformance.py <repo_dir>
 
 Checks what keeps a repository true, not its form: SKILL.md metadata, size and pointers,
-`plugin.json` fields, version agreement, contract validity and placeholder text, plus the privacy
+`plugin.json` fields, version agreement, contract validity, placeholder text, PHILOSOPHY.md and
+that each document selected in profile.json meets its catalog contract, plus the privacy
 checks run from the local fleet-guards and fleet-style checkouts. The provenance mark is a WARN.
 
 PASS holds; WARN is real but not blocking; FAIL is fixable by an edit and exits 1. A check that
@@ -25,7 +26,6 @@ from budget_check import frontmatter_end, parse_frontmatter  # noqa: E402
 PASS, FAIL, WARN = "PASS", "FAIL", "WARN"
 DESCRIPTION_CAP = 180
 SKILL_MD_WARN, SKILL_MD_FAIL = 12000, 16000
-RETIRED_FILES = ("ROADMAP.md", "PHILOSOPHY.md", "CONTRIBUTING.md", "DATA.md", "CONFIG.md")
 SEMVER = r"[0-9]+\.[0-9]+\.[0-9]+"
 results, notes = [], []
 
@@ -178,12 +178,57 @@ def check_placeholders(root, files):
                                                                         if len(hits) > 8 else ""))
     if history:
         check("instructions state rules, not history", WARN, ", ".join(history[:6]))
-    retired = [f for f in RETIRED_FILES if f in files]
     log = read(os.path.join(root, "CHANGELOG.md")) or ""
     if re.search(r"^##\s*\[?Unreleased", log, re.M | re.I):
-        retired.append("CHANGELOG Unreleased section")
-    check("no retired documents (repo-layout 2.3)", WARN if retired else True,
-          "migrate: " + ", ".join(retired) if retired else "")
+        check("CHANGELOG has released sections only", WARN, "fold the Unreleased section into the next release")
+
+
+# --- PHILOSOPHY.md and selected documents (reference/repo-layout.md sections 2 and 3) -------------
+def check_selection(root):
+    import artifact_catalog
+    phil = read(os.path.join(root, "PHILOSOPHY.md"))
+    check("PHILOSOPHY.md present with a principle", bool(phil) and re.search(r"^###?\s+\S", phil, re.M) is not None,
+          "" if phil else "write the skill's real tradeoffs; restore a prior version from git history if one exists")
+    try:
+        profile = artifact_catalog.load_profile(root)
+    except ValueError as exc:
+        check(artifact_catalog.PROFILE + " valid", False, str(exc))
+        return
+    if not os.path.isfile(os.path.join(root, artifact_catalog.PROFILE)):
+        note("%s absent: no optional documents selected" % artifact_catalog.PROFILE)
+    problems = []
+    for doc, meta in profile["selected"].items():
+        path = os.path.join(root, *doc.rstrip("/").split("/"))
+        if not os.path.exists(path):
+            problems.append("%s selected but absent" % doc)
+            continue
+        if not str(meta.get("why", "")).strip():
+            problems.append("%s has no why" % doc)
+        text = read(path) if os.path.isfile(path) else ""
+        if doc == "ROADMAP.md":
+            items = [l for l in text.splitlines() if l.startswith("- ")]
+            bad = [l for l in items if not artifact_catalog.ROADMAP_ITEM.match(l) or "Done when:" not in l]
+            if not items or bad:
+                problems.append("ROADMAP.md needs '- **R<n>** intent. Done when: check' items")
+        elif doc == "CONFIG.md" and not os.path.isfile(os.path.join(root, "config.contract.json")):
+            problems.append("CONFIG.md without config.contract.json")
+        elif doc == "DATA.md" and not os.path.isfile(os.path.join(root, "storage.contract.json")):
+            problems.append("DATA.md without storage.contract.json")
+        elif doc == "README_CN.md" and (re.search(r"^\s*\|", text, re.M) or "```" in text):
+            problems.append("README_CN.md is a card: no tables or command blocks")
+        elif doc.startswith(("docs/decisions/", "docs/evidence/")) and os.path.isdir(path):
+            undated = [f for f in os.listdir(path) if not re.match(r"\d{4}-\d{2}-\d{2}-", f)]
+            if undated:
+                problems.append("%s undated: %s" % (doc, ", ".join(undated)))
+    for doc, meta in profile["pending"].items():
+        if os.path.exists(os.path.join(root, *doc.rstrip("/").split("/"))):
+            problems.append("%s is present; move it to selected" % doc)
+        if not str(meta.get("until", "")).strip():
+            problems.append("%s pending without until" % doc)
+    problems += ["%s declined without reopen" % d for d, m in profile["declined"].items()
+                 if not str(m.get("reopen", "")).strip()]
+    check("selected documents meet their contracts (%d)" % len(profile["selected"]), not problems,
+          "; ".join(problems))
 
 
 # --- plugin.json and versions ---------------------------------------------------------------------
@@ -329,6 +374,7 @@ def main(root):
     contents = check_skills(root)
     check_pointers(root, contents)
     check_placeholders(root, files)
+    check_selection(root)
     check_manifest_and_versions(root, owner)
     check_contracts(root)
     check_privacy(root)

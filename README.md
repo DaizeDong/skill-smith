@@ -1,7 +1,7 @@
 # skill-smith
 
-Create Claude Code skills that stay maintained: research first, a minimal scaffold, one real use as
-acceptance.
+Create Claude Code skills that stay maintained: research first, a scaffold that selects what each
+skill needs, one real use as acceptance.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -12,10 +12,12 @@ every skill repository built with it follows. It routes repairs of existing skil
 [self-evolve](https://github.com/DaizeDong/self-evolve) and the search for ready-made skills to
 [market-intel](https://github.com/DaizeDong/market-intel).
 
-The layout rests on two questions asked before any file is written. Does it have a consumer, a
-change trigger and one home for its fact? Is it Operating, Derived or a dated Record? A file that
-fails either is a placeholder and is not created, which is why a new repository has no roadmap, no
-philosophy essay and no empty folders. The full spec is
+The layout offers a broad catalog of artifacts and selects by need. Every repository has a
+PHILOSOPHY.md, a README and a CHANGELOG; contracts, task declarations and fixtures arrive with the
+change that makes their fact true; optional documents (setup and data guides, a roadmap, a
+contributing guide, a Chinese card and more) are created when a real reader needs them and recorded
+in `profile.json`. Whatever is selected has a consumer, an owner process and one home for its fact,
+so it stays maintained. The full spec is
 [repo-layout.md](skills/skill-smith/reference/repo-layout.md); the workflow is
 [SKILL.md](skills/skill-smith/SKILL.md).
 
@@ -46,6 +48,11 @@ see [python-api.md](skills/skill-smith/reference/python-api.md).
 - The library budget check reflects the current host listing only.
 - Real runs write only to a PRIVATE `skill-smith-config` companion, laid out by
   [storage.contract.json](storage.contract.json); without it, writers fail.
+
+## Documentation
+
+- [PHILOSOPHY.md](PHILOSOPHY.md)
+- [ROADMAP.md](ROADMAP.md)
 
 ## Acknowledgements and Citation
 

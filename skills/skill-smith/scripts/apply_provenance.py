@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add the skill-smith provenance mark to a skill repository built with skill-smith.
 
-The mark (reference/repo-layout.md section 2.7) has its home in the target's CITATION.cff, which
+The mark (reference/repo-layout.md section 5.5) has its home in the target's CITATION.cff, which
 carries a references entry for skill-smith. From it the command derives a "Built with skill-smith"
 README badge and an "Acknowledgements and Citation" section (致谢与引用 in a README_CN card). The
 repository keeps its own LICENSE.

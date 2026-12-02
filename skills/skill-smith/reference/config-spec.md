@@ -194,6 +194,6 @@ Never echo secret values in reports.
 
 The settings reference names the environment variable and fallback order and shows
 `init -> fill required values -> doctor` plus switching. The README links it in one line. The
-scaffolder's `--with-config` option emits a starting reference and scripts; the skill author still
+scaffolder's `configuration` profile answer emits a starting reference and scripts; the skill author still
 implements and verifies capability-specific readiness, and one real use of a configured skill is
 its acceptance.

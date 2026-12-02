@@ -4,7 +4,7 @@ title: skill-smith
 type: software
 authors:
   - alias: DaizeDong
-abstract: "A Claude Code meta-skill that creates new skills through research, a minimal requirement-driven scaffold and one real use as acceptance, and defines how skill repositories stay maintained."
+abstract: "A Claude Code meta-skill that creates new skills through research, a scaffold that selects the files each skill needs and one real use as acceptance, and defines how skill repositories stay maintained."
 version: "1.0.0"
 date-released: "2026-12-01"
 license: MIT
