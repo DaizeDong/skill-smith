@@ -74,7 +74,7 @@ def substantive(notes):
     return any(len(re.sub(r"\W", "", l)) >= 12 for l in lines)
 
 
-def plan(root, part, notes, baseline, date):
+def plan(root, part, notes, baseline, date, decision=None):
     """Return (current, new, [(relpath, old, new)]) or raise ValueError. Writes nothing."""
     plugin_raw = read(os.path.join(root, PLUGIN))
     if plugin_raw is None:
@@ -135,13 +135,14 @@ def plan(root, part, notes, baseline, date):
     else:
         out = log.rstrip("\n") + "\n\n" + section
     edits.append((CHANGELOG, log, out.replace("\r\n", "\n").replace("\n", "\r\n") if "\r\n" in log else out))
-    edits += [(rel, old, text) for rel, old, text in render_docs.planned(root, "badges", version=new)]
+    edits += [(rel, old, text) for rel, old, text in render_docs.planned(root, "badges", version=new,
+                                                                           decision=decision)]
     return cur, new, edits
 
 
 def roadmap_edits(root, done):
     """Edits that remove the --done ROADMAP items; with none left, ROADMAP.md goes (new text None)
-    together with its profile.json entry and README link. Raises ValueError on an unknown id."""
+    together with its .skill-profile.json entry and README link. Raises ValueError on an unknown id."""
     raw = read(os.path.join(root, "ROADMAP.md"))
     if raw is None:
         raise ValueError("--done given but ROADMAP.md is missing")
@@ -253,14 +254,17 @@ def main(argv=None):
     last_tag = git(root, "describe", "--tags", "--abbrev=0", "--match", "v*", check=False) or None
     release_printout(root, last_tag)
     done = [d.strip() for d in a.done.split(",") if d.strip()]
+    decision, note = render_docs.attribution(root)
+    if decision == "unresolved":
+        print("%s; the Built with skill-smith badge is left out of this release" % note)
     try:
-        cur, new, edits = plan(root, a.part, notes, a.baseline, datetime.date.today().isoformat())
+        cur, new, edits = plan(root, a.part, notes, a.baseline, datetime.date.today().isoformat(), decision)
         if done:
             edits += roadmap_edits(root, done)
         merged = {}
         for rel, old, text in edits:
             if rel in merged and text is not None:
-                text = render_docs.with_badges(text, render_docs.main_badges(root, new))
+                text = render_docs.with_badges(text, render_docs.main_badges(root, new, decision))
             merged[rel] = (merged[rel][0] if rel in merged else old, text)
         edits = [(rel, old, text) for rel, (old, text) in merged.items()]
     except ValueError as exc:

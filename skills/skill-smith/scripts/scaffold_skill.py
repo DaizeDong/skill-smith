@@ -303,8 +303,10 @@ def config_schema(name, spec):
 
 
 def emit_config(root, name, spec, force):
-    """config.schema.json and everything derived from it; returns the problems found (written anyway
-    only when empty)."""
+    """config.schema.json and everything derived from it; returns the problems found. The files are
+    checked in a temporary copy first, so nothing is written unless the problems are empty."""
+    import shutil
+    import tempfile
     import config_contract
     schema, rows = config_schema(name, spec)
     skill = "skills/%s" % name
@@ -315,18 +317,32 @@ def emit_config(root, name, spec, force):
             contract = json.load(f)
     ids = {r["artifact_id"] for r in rows}
     contract["artifacts"] = [a for a in contract["artifacts"] if a["artifact_id"] not in ids] + rows
-    write(contract_path, json.dumps(contract, indent=2, ensure_ascii=False) + "\n", True)
-    write(os.path.join(root, "config.schema.json"), json.dumps(schema, indent=2, ensure_ascii=False) + "\n", force)
     migrations = {"transitions": [{"from": 0, "to": 1, "kind": "identity", "summary": "Adopt config.schema.json"}]}
-    write(os.path.join(root, *skill.split("/"), "config", "migrations.json"),
-          json.dumps(migrations, indent=2) + "\n", force)
-    for script in ("skill_config.py", "config_cli.py"):
-        write(os.path.join(root, *skill.split("/"), "scripts", script), _read_asset(script), True)
-    write(os.path.join(root, "tools", "make_fixtures.py"), _read_asset("make_fixtures.py"), force)
-    write(os.path.join(root, "requirements.txt"), "jsonschema>=4.17\n", force)
-    problems = config_contract.problems(root)
+    files = [("storage.contract.json", json.dumps(contract, indent=2, ensure_ascii=False) + "\n", True),
+             ("config.schema.json", json.dumps(schema, indent=2, ensure_ascii=False) + "\n", force),
+             (skill + "/config/migrations.json", json.dumps(migrations, indent=2) + "\n", force)]
+    files += [(skill + "/scripts/" + script, _read_asset(script), True)
+              for script in ("skill_config.py", "config_cli.py")]
+    files += [("tools/make_fixtures.py", _read_asset("make_fixtures.py"), force),
+              ("requirements.txt", "jsonschema>=4.17\n", force)]
+    staging = tempfile.mkdtemp(prefix="scaffold-config-")
+    try:
+        for rel, body, overwrite in files + [(".claude-plugin/plugin.json", None, False)]:
+            here = os.path.join(root, *rel.split("/"))
+            there = os.path.join(staging, *rel.split("/"))
+            os.makedirs(os.path.dirname(there), exist_ok=True)
+            if os.path.isfile(here) and (body is None or not overwrite):
+                shutil.copyfile(here, there)
+            elif body is not None:
+                with open(there, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(body)
+        problems = config_contract.problems(staging)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
     if problems:
         return problems
+    for rel, body, overwrite in files:
+        write(os.path.join(root, *rel.split("/")), body, overwrite)
     spec_fix = importlib.util.spec_from_file_location("_fixtures", os.path.join(root, "tools", "make_fixtures.py"))
     fixtures = importlib.util.module_from_spec(spec_fix)
     spec_fix.loader.exec_module(fixtures)

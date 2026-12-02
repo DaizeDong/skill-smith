@@ -162,6 +162,21 @@ def _validator(schema):
     return Draft202012Validator(schema)
 
 
+def _violation(err):
+    """A masked one-line reason for a jsonschema error: it names types and bounds, never values."""
+    if err.validator == "type":
+        want = err.validator_value if isinstance(err.validator_value, str) else " or ".join(err.validator_value)
+        return "expected %s, got %s" % (want, _type_name(err.instance))
+    if err.validator == "additionalProperties":
+        return "unknown key"
+    if err.validator in ("enum", "const"):
+        return "not an allowed value (%s)" % _type_name(err.instance)
+    shown = err.validator_value if err.validator in (
+        "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength",
+        "minItems", "maxItems", "pattern") else None
+    return "violates %s%s (%s)" % (err.validator, " %s" % shown if shown is not None else "", _type_name(err.instance))
+
+
 class Skill:
     """The skill's declarations: config.schema.json, its storage rows and migrations.json."""
 
@@ -428,18 +443,7 @@ class Skill:
                         line += " or set %s" % node["x-env"]
                 out.append(line)
             return out
-        if err.validator == "type":
-            want = err.validator_value if isinstance(err.validator_value, str) else " or ".join(err.validator_value)
-            return ["%s: expected %s, got %s" % (where, want, _type_name(err.instance))]
-        if err.validator == "additionalProperties":
-            return ["%s: unknown key" % where]
-        if err.validator in ("enum", "const"):
-            return ["%s: not an allowed value (%s)" % (where, _type_name(err.instance))]
-        shown = err.validator_value if err.validator in (
-            "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength",
-            "minItems", "maxItems", "pattern") else None
-        return ["%s: violates %s%s (%s)" % (where, err.validator, " %s" % shown if shown is not None else "",
-                                            _type_name(err.instance))]
+        return ["%s: %s" % (where, _violation(err))]
 
     # --- the effective view ---------------------------------------------------------------------
     def apply_overrides(self, view, environ, cli):
@@ -458,6 +462,12 @@ class Skill:
                 value = parse_text(raw, node) if isinstance(raw, str) else raw
             except ValueError as exc:
                 problems.append("%s: %s" % (label, exc))
+                continue
+            leaf = dict(strip_required(node), **{k: self.schema[k] for k in ("$defs", "definitions")
+                                                 if k in self.schema})
+            errors = list(_validator(leaf).iter_errors(value))
+            if errors:
+                problems += ["%s: %s" % (label, _violation(e)) for e in errors]
                 continue
             target = view.setdefault(doc, {})
             for part in parts[:-1]:

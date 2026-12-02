@@ -33,11 +33,16 @@ def out(text=""):
     print(text)
 
 
-def write_json(root, rel, value):
+def inside(root, rel):
+    """The real path of root/rel; raise when it leaves the companion root."""
     target = Path(os.path.realpath(Path(root) / rel))
-    root = Path(os.path.realpath(root))
-    if not (root in target.parents):
+    if Path(os.path.realpath(root)) not in target.parents:
         raise sc.ConfigError("%s would be written outside the companion" % rel)
+    return target
+
+
+def write_json(root, rel, value):
+    target = inside(root, rel)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")
     tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
@@ -380,6 +385,8 @@ def plan(skill, root, args):
                 moves.append(move)
     writes = {p: v for p, v in tree.items() if p not in original or original[p] != v}
     removes = sorted(p for p in original if p not in tree)
+    for rel in [*writes, *removes] + [m[k] for t in chain for m in t.get("data_moves", []) for k in ("from", "to")]:
+        inside(root, rel)
     retired = {r for t in chain for r in t.get("retire", [])}
     result_values = {json.dumps(v) for f in tree.values() for _, v in leaves(f)}
     unmatched, names = [], static_names(skill, chain)
@@ -455,15 +462,17 @@ def cmd_migrate(skill, args):
         if not (root / rel).exists():
             new.append(rel)
         if isinstance(value, str):
-            (root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (root / rel).write_text(value, encoding="utf-8", newline="\n")
+            target = inside(root, rel)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(value, encoding="utf-8", newline="\n")
         else:
             write_json(root, rel, value)
     if not (root / sc.STAMP).exists():
         new.append(sc.STAMP)
     write_json(root, sc.STAMP, stamp_value(skill))
     for m in p["moves"]:
-        (root / m["to"]).parent.mkdir(parents=True, exist_ok=True)
+        inside(root, m["from"])
+        inside(root, m["to"]).parent.mkdir(parents=True, exist_ok=True)
         git(root, "mv", m["from"], m["to"])
         new.append(m["to"])
     if p["removes"]:
