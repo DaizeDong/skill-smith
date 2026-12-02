@@ -23,7 +23,9 @@ round. Write the answers to a transient file:
 
 `philosophy` needs at least one real tradeoff; without one the scaffold stops, and you ask the
 author rather than inventing principles. An answer may be `true` or a short neutral reason, which
-becomes the `why` in `profile.json`; it names no account or tool.
+becomes the `why` in `profile.json`; it names no account or tool. An answer that calls for a
+document the scaffold can neither write nor record as pending (such as a `roadmap` that is not a
+list of items with `intent` and `done`) stops the scaffold with the reason.
 
 ## Run
 

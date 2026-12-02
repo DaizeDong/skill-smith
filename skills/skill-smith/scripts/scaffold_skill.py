@@ -216,9 +216,6 @@ def emit_config_bearing(root, name, force):
     for script in ("init_config.py", "verify_config.py", "config_runtime.py"):
         write(os.path.join(root, *skill.split("/"), "scripts", script), _read_asset(script), force)
     write(os.path.join(root, *doc.split("/")), fill(_read_asset("config.md.tmpl")), True)
-    skill_md = os.path.join(root, *skill.split("/"), "SKILL.md")
-    with open(skill_md, "a", encoding="utf-8", newline="\n") as f:
-        f.write("\nTo set up, check or switch configuration, read `reference/config.md`.\n")
     write(os.path.join(root, ".gitignore"), _read_asset("skill-gitignore.tmpl"), True)
     contract = {
         "schema_version": 1,
@@ -335,14 +332,17 @@ def roadmap_md(items):
 
 
 def select_optional(answers, sub):
-    """Return ({path: content}, profile) for the optional documents the answers call for."""
+    """Return ({path: content}, profile, problems) for the optional documents the answers call for.
+
+    An answer that calls for a document the scaffold cannot write and that has no pending condition
+    is a problem, never dropped silently."""
     writers = {
         "readme_cn": lambda v: sub(README_CN_TMPL) if v is True else None,
         "roadmap": lambda v: roadmap_md(v) if isinstance(v, list) and v and all(
             str(i.get("intent", "")).strip() and str(i.get("done", "")).strip() for i in v) else None,
         "contributing": lambda v: sub(CONTRIBUTING_TMPL) if v is True else None,
     }
-    files, profile = {}, {s: {} for s in artifact_catalog.STATES}
+    files, profile, problems = {}, {s: {} for s in artifact_catalog.STATES}, []
     for entry in artifact_catalog.load_catalog():
         ask = entry.get("ask")
         if entry["kind"] != "optional" or not ask or not answers.get(ask["id"]):
@@ -355,14 +355,17 @@ def select_optional(answers, sub):
             profile["selected"][entry["path"]] = {"why": why}
         elif entry.get("until"):
             profile["pending"][entry["path"]] = {"why": why, "until": entry["until"]}
-    return files, profile
+        else:
+            problems.append("%s: the %r answer cannot be written (%s)" % (
+                entry["path"], ask["id"], ask["question"]))
+    return files, profile, problems
 
 
 def print_questions():
     print("Profile questions (answers.json \"answers\" keys), plus \"philosophy\" (required):")
     for entry in artifact_catalog.load_catalog():
         if entry.get("ask"):
-            print("  %-20s [%s -> %s] %s" % (entry["ask"]["id"], entry["kind"], entry["path"],
+            print("  %-20s [%s -> %s] %s" % (entry["ask"]["id"], entry["kind"], artifact_catalog.label(entry),
                                              entry["ask"]["question"]))
     return 0
 
@@ -416,7 +419,13 @@ def main():
         print("and the alternative it rejects. Generic principles are not written.")
         return 2
     philosophy, principles = phil
-    optional_files, selection = select_optional(answers, sub)
+    optional_files, selection, problems = select_optional(answers, sub)
+    if problems:
+        print("STOP: these answers call for a document the scaffold cannot write:")
+        for problem in problems:
+            print("  " + problem)
+        print('Fix the answer (for roadmap, a list of {"intent", "done"} items) or drop it.')
+        return 2
 
     try:
         import yaml
@@ -426,6 +435,8 @@ def main():
                      .replace("__YAML_DESCRIPTION__", json.dumps(description, ensure_ascii=False)))
     if yaml.safe_load(skill_text[4:].split("\n---\n", 1)[0]) != {"name": name, "description": description}:
         raise SystemExit("Generated skill frontmatter did not preserve its metadata")
+    if answers.get("configuration"):
+        skill_text += "\nTo set up, check or switch configuration, read `reference/config.md`.\n"
     # SKILL.md L1 holds each principle's imperative; PHILOSOPHY.md holds its reason. One rule, two forms.
     skill_text += ("\n## Invariants\n\nReasons and rejected alternatives: "
                    "[PHILOSOPHY.md](../../PHILOSOPHY.md).\n\n")
@@ -440,7 +451,7 @@ def main():
     print("Scaffolding %s (v%s) at %s" % (name, a.version, root))
     os.makedirs(root, exist_ok=True)
     emit_guards(root, a.force, name, today.isoformat())
-    docs = ["PHILOSOPHY.md"] + sorted(p for p in optional_files if p not in ("README_CN.md",))
+    docs = ["PHILOSOPHY.md"] + sorted(optional_files)
     readme = sub(README_TMPL).replace("## License", "## Documentation\n\n" + "".join(
         "- [%s](%s)\n" % (d, d) for d in docs) + "\n## License", 1)
     readme_cn = optional_files.pop("README_CN.md", None)
@@ -475,10 +486,11 @@ def main():
     facts = [e for e in artifact_catalog.load_catalog() if e["kind"] == "fact" and e.get("ask")
              and e["ask"]["id"] != "configuration" and answers.get(e["ask"]["id"])]
     for e in facts:
-        print("  expected with the change that makes it true: %s" % e["path"])
+        print("  expected with the change that makes it true: %s" % " or ".join(artifact_catalog.paths_of(e)))
     print("\nNext: write the SKILL.md procedure (reference/triggering.md), add only what a step uses,")
-    print("run one real use, then: python %s %s"
-          % (os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_conformance.py"), root))
+    here = os.path.dirname(os.path.abspath(__file__))
+    print("run one real use, then: python %s %s" % (os.path.join(here, "check_conformance.py"), root))
+    print("With the change staged, the doc pass: python %s %s" % (os.path.join(here, "artifact_catalog.py"), root))
     print("First push: commit, then `git tag -a v%s -m v%s` and push with --follow-tags." % (a.version, a.version))
     return 0
 

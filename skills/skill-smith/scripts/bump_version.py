@@ -171,10 +171,8 @@ def release_printout(root, last_tag):
               % (last_tag or "the start", commits.replace("\n", "\n  ")))
     if last_tag:
         changed = git(root, "diff", "--name-only", last_tag, "HEAD", check=False).splitlines()
-        for doc, patterns in artifact_catalog.watched_docs(root):
-            if patterns and artifact_catalog.touches(changed, patterns) and not any(
-                    f == doc or f.startswith(doc) for f in changed):
-                print("Look at %s: its watched paths changed since %s without it." % (doc, last_tag))
+        for doc in artifact_catalog.stale_docs(root, changed):
+            print("Look at %s: its watched paths changed since %s without it." % (doc, last_tag))
     items = [l.strip() for l in (read(os.path.join(root, "ROADMAP.md")) or "").splitlines()
              if artifact_catalog.ROADMAP_ITEM.match(l)]
     if items:

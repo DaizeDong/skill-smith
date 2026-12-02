@@ -57,7 +57,9 @@ markers, or an Operating container of Record sections (CHANGELOG).
 Each entry gives **When** (the signal that calls for it), **Content** (what makes it real),
 **Owner** (the step, role and action that keep it current), **Stale** (a cheap printed signal) and
 **Retire** (when it goes). "Change author" is whoever makes the change; "release author" is whoever
-runs `bump_version.py`.
+runs `bump_version.py`. This section and [assets/catalog.json](../assets/catalog.json) list the same
+artifacts; until a renderer generates this section from the catalog, a commit that adds, removes or
+renames an artifact in either edits both.
 
 ### 2.1 Required in Every Repository
 
@@ -255,7 +257,7 @@ One file, `profile.json` at the repository root, holds optional reader-facing do
 
 `why` texts are short, neutral and about the skill only: no account names, tool names or
 attribution decisions. A repository without `profile.json` has selected no optional document.
-Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`.
+Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`, `artifact_catalog.py`.
 
 ## 4. Upkeep
 
@@ -263,7 +265,7 @@ Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`.
 
 | Moment | Step and Action |
 |---|---|
-| Behavior change | Edit every Operating line the change breaks, including PHILOSOPHY.md and selected documents whose watched paths it touches; regenerate Derived content whose input changed |
+| Behavior change | Edit every Operating line the change breaks, including PHILOSOPHY.md and selected documents whose watched paths it touches; regenerate Derived content whose input changed. At acceptance, `scripts/artifact_catalog.py <repo>` prints the required and selected documents whose watched paths the staged diff touches without them |
 | Fact becomes true | Write the artifact it calls for and clear its pending entry, in that commit |
 | Principle change | PHILOSOPHY.md and the SKILL.md L1 invariant in one commit |
 | Release | `bump_version.py` (4.2) |
@@ -295,6 +297,7 @@ Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`.
 |---|---|
 | `scripts/scaffold_skill.py` | Prints profile questions; writes required files and the optional documents the profile calls for; records pending ones; stops without a real tradeoff |
 | `scripts/bump_version.py` | Release, as in 4.2 |
+| `scripts/artifact_catalog.py` | The doc pass: documents whose watched paths the staged diff touches without them; printout only |
 | `scripts/apply_provenance.py` | Writes the provenance badge and section from the target's CITATION.cff (5.5) |
 | `scripts/check_conformance.py` | SKILL.md metadata, size and pointers; `plugin.json` fields; version agreement; contract validity; placeholder text; PHILOSOPHY.md present; each selected document meets its contract; the fleet-guards privacy checks; provenance as WARN |
 | `scripts/dedup_check.py`, `scripts/budget_check.py` | Overlapping skills; the whole-library description budget |

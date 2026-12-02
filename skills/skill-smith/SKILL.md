@@ -29,7 +29,7 @@ writing any file, check it against [reference/repo-layout.md](reference/repo-lay
 | 2 | Draft through an available generator, or by hand | `reference/generators.md` |
 | 3 | Answer the profile, then scaffold the required files and the selected documents | `reference/scaffold.md`; settings: `reference/config-spec.md` |
 | 4 | Write SKILL.md and tune the description on positive and negative queries | `reference/triggering.md` |
-| 5 | Accept: one real use works, then `scripts/check_conformance.py <repo>` | This file |
+| 5 | Accept: one real use works, then `scripts/check_conformance.py <repo>`; with the change staged, the doc pass `scripts/artifact_catalog.py <repo>` | This file |
 | 6 | Install or publish within existing authorization | `reference/deploy.md` |
 | 7 | Release when shipped behavior changed | `scripts/bump_version.py`; `reference/repo-layout.md` section 4.2 |
 
