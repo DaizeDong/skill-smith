@@ -28,7 +28,7 @@ import render_docs  # noqa: E402
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "config")
 VENDORED = ("skill_config.py", "config_cli.py")
 ENV_READ = re.compile(r"""(?:os\.environ\.get|os\.getenv|environ\.get)\(\s*["']([A-Z][A-Z0-9_]+)["']"""
-                      r"""|os\.environ\[\s*["']([A-Z][A-Z0-9_]+)["']\s*\]|\$env:([A-Z][A-Z0-9_]+)""")
+                      r"""|os\.environ\[\s*["']([A-Z][A-Z0-9_]+)["']\s*\]|\$env:([A-Z][A-Z0-9_]+)\b(?!\s*=(?!=))""")
 ARG_DEFAULT = re.compile(r"""add_argument\(\s*["'](--[a-z0-9-]+)["'][^)]*?default\s*=\s*(?!argparse\.SUPPRESS|None|False)""", re.S)
 DEFAULT_DICT = re.compile(r"^\s*(DEFAULT_[A-Z0-9_]*)\s*=\s*\{", re.M)
 
@@ -57,7 +57,10 @@ def readers(root):
 def config_readers(env):
     """Env names that look like configuration of this skill rather than platform variables."""
     platform = {"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATH", "TEMP", "TMP", "PYTHONPATH",
-                "PYTHONIOENCODING", "CI", "GITHUB_TOKEN", "GH_TOKEN", "COMPUTERNAME", "USERNAME", "PROGRAMDATA"}
+                "PYTHONIOENCODING", "CI", "GITHUB_TOKEN", "GH_TOKEN", "COMPUTERNAME", "USERNAME", "PROGRAMDATA",
+                "PUBLIC", "USERDOMAIN", "ALLUSERSPROFILE", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC",
+                "PROGRAMFILES", "HOMEDRIVE", "HOMEPATH", "PROCESSOR_ARCHITECTURE", "OS",
+                "CLAUDE_CONFIG_DIR", "JAVA_HOME"}
     return sorted(n for n in env if n not in platform)
 
 
