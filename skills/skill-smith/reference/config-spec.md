@@ -145,7 +145,9 @@ is unrecognized. `init` works on empty only; `migrate` on legacy (from 0) and be
 
 - Transitions are contiguous from 0; an intentional no-op is an `identity` step.
 - A `module` (in `config/migrations/`) exports a pure `migrate(tree, ctx) -> tree` over
-  `{companion path: parsed content}`; a file absent from the result is consumed.
+  `{companion path: parsed content}`; a file absent from the result is consumed. `sources` and
+  `legacy_markers` may use `*` for one path segment (`products/*/policy.json`), so a migration names
+  per-item legacy files without naming a real key; reports print the pattern, never the key.
 - `retire` lists source pointers dropped on purpose; every other unmatched source pointer is reported.
 - `default_changes`: `keep` writes the old default where the user had no value, `inherit` takes the
   new one. A set `legacy_env` variable whose value no file holds is a conflict; so is an existing

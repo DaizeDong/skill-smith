@@ -306,11 +306,28 @@ def masked(parts, names):
 
 
 def shown_path(skill, rel):
-    """A companion path as the report prints it: a collection item becomes its `*` pattern."""
-    for doc in skill.documents():
-        if skill.is_collection(doc) and sc.pattern_regex(skill.doc_pattern(doc)).match(rel):
-            return skill.doc_pattern(doc)
+    """A companion path as the report prints it: a path under a `*` storage row or migration source
+    becomes that pattern, so a collection key never reaches the report."""
+    patterns = [r["path_pattern"] for r in skill.rows.values()] +         [s for t in skill.migrations for s in t.get("sources", [])]
+    for pattern in patterns:
+        if "*" in pattern and sc.pattern_regex(pattern).match(rel):
+            return pattern
     return rel
+
+
+def expand_sources(root, chain):
+    """{companion path: declared source}; a source with `*` names every matching tracked-tree file."""
+    found = {}
+    for pattern in sorted({s for t in chain for s in t.get("sources", [])}):
+        if "*" not in pattern:
+            found[pattern] = pattern
+            continue
+        regex = sc.pattern_regex(pattern)
+        for p in Path(root).rglob("*"):
+            rel = p.relative_to(root).as_posix()
+            if p.is_file() and ".git" not in p.relative_to(root).parts and regex.match(rel):
+                found[rel] = pattern
+    return found
 
 
 def shown_paths(skill, rels):
@@ -350,7 +367,8 @@ def plan(skill, root, args):
             regex = sc.pattern_regex(skill.doc_pattern(doc))
             doc_paths += [p.relative_to(root).as_posix() for p in Path(root).rglob("*")
                           if p.is_file() and regex.match(p.relative_to(root).as_posix())]
-    sources = sorted({s for t in chain for s in t.get("sources", [])})
+    source_of = expand_sources(root, chain)
+    sources = sorted(source_of)
     tree = read_tree(root, sorted(set(doc_paths) | set(sources)))
     original = copy.deepcopy(tree)
     conflicts, moves, env_set = [], [], []
@@ -394,10 +412,10 @@ def plan(skill, root, args):
         if rel in original and rel in removes and not isinstance(original[rel], str):
             for parts, value in leaves(original[rel]):
                 shown = masked(parts, names)
-                if shown in retired or "%s#%s" % (rel, shown) in retired:
+                if shown in retired or "%s#%s" % (source_of[rel], shown) in retired:
                     continue
                 if json.dumps(value) not in result_values:
-                    unmatched.append("%s %s" % (rel, shown))
+                    unmatched.append("%s %s" % (source_of[rel], shown))
     view = {}
     for doc in skill.documents():
         pattern = skill.doc_pattern(doc)
