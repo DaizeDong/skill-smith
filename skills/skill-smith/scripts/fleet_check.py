@@ -143,8 +143,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 CONFORMANCE = os.path.join(HERE, "check_conformance.py")
 BUDGET = os.path.join(HERE, "budget_check.py")
 
-DEFAULT_SKILLS_DIR = os.path.expanduser("~/.claude/skills")
-DEFAULT_CODE_ROOT = os.path.expanduser("~/CodesClaude")
+sys.path.insert(0, HERE)
+import skill_config  # noqa: E402  settings /fleet in the private companion (CONFIG.md)
 # Resolve at execution time; the report path must sit in a companion worktree (PRIVATE publication is enforced at commit time).
 DEFAULT_STATUS = None
 
@@ -158,12 +158,11 @@ STATUSES = (PASS, FAIL, WARN, SKIP, UNKNOWN)
 EVALUATED = (PASS, FAIL, WARN)
 
 # check_ci reads EVERY workflow on every repo of ours and FAILS a red run on the default branch.
-# The escape hatch is deliberately narrow, per workflow and per repo: an entry in CI_WARN_ONLY
-# downgrades one named workflow on one named repo to WARN, and it has to carry a reason that gets
-# printed in the row. Empty means no exemptions exist, which is the intended steady state.
-CI_WARN_ONLY = {
-    # ("owner/repo", "workflow-file.yml"): "why this job's redness is not actionable here",
-}
+# The escape hatch is deliberately narrow, per workflow and per repo: an entry in the
+# settings /fleet/ci_warn_only list downgrades one named workflow on one named repo to WARN, and it
+# has to carry a reason that gets printed in the row. Empty means no exemptions exist, which is the
+# intended steady state. main() fills this map from the configuration.
+CI_WARN_ONLY = {}
 
 
 # --- concurrency, and why a report's wall clock is a correctness property -------------------------
@@ -174,10 +173,10 @@ CI_WARN_ONLY = {
 # interrogated before is interrogated now, with the same query and the same arguments, so the
 # answers are identical. The only things removed are (a) waiting, and (b) asking the same question
 # twice.
-MAX_WORKERS = 8
+MAX_WORKERS = 8  # replaced by settings /fleet/max_workers in main()
 
 
-def pmap(fn, items, workers=MAX_WORKERS):
+def pmap(fn, items, workers=None):
     """Map fn over items concurrently, results in the ORIGINAL input order.
 
     Order is the whole reason this is `ex.map` and not `as_completed`. A report whose rows shuffle
@@ -193,6 +192,7 @@ def pmap(fn, items, workers=MAX_WORKERS):
         return []
     if len(items) == 1:
         return [fn(items[0])]                # no pool for one item; keeps tracebacks readable
+    workers = MAX_WORKERS if workers is None else workers
     with futures.ThreadPoolExecutor(max_workers=max(1, min(workers, len(items)))) as ex:
         return list(ex.map(fn, items))
 
@@ -1320,9 +1320,10 @@ def write_status(path, checks, tot, started_utc, elapsed, exit_code):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Read-only health check across the skill fleet.")
-    ap.add_argument("--skills-dir", default=DEFAULT_SKILLS_DIR)
-    ap.add_argument("--code-root", default=DEFAULT_CODE_ROOT,
-                    help="where the fleet's working copies live")
+    ap.add_argument("--skills-dir", default=argparse.SUPPRESS,
+                    help="overrides settings /fleet/skills_dir for this run")
+    ap.add_argument("--code-root", default=argparse.SUPPRESS,
+                    help="overrides settings /fleet/code_root for this run")
     ap.add_argument("--listing", help="captured current skill listing for measured visibility; absent evidence stays UNKNOWN")
     ap.add_argument("--capacity", type=int, help="explicit current capacity policy; historical estimates are not enforced")
     ap.add_argument("--status-json", default=DEFAULT_STATUS,
@@ -1349,10 +1350,25 @@ def main(argv=None):
             print("status destination rejected: %s" % e, file=sys.stderr)
             return 1
 
+    global MAX_WORKERS
+    try:
+        cfg = skill_config.load_config(__file__, cli=vars(a))
+        if cfg.get("settings", "/fleet") is None:
+            raise skill_config.ConfigError(
+                "the fleet check is off; turn it on with: %s set settings /fleet/code_root <directory>" % cfg.skill.cli)
+        code_root = str(cfg.path("settings", "/fleet/code_root"))
+        skills_dir = str(cfg.path("settings", "/fleet/skills_dir"))
+    except skill_config.ConfigProblem as e:
+        print("configuration: %s" % e, file=sys.stderr)
+        return skill_config.EXIT_SCHEDULED
+    MAX_WORKERS = cfg.get("settings", "/fleet/max_workers")
+    CI_WARN_ONLY.clear()
+    CI_WARN_ONLY.update({(e["repo"], e["workflow"]): e["reason"] for e in cfg.get("settings", "/fleet/ci_warn_only")})
+
     t0 = time.time()
     started_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    code_root = os.path.abspath(os.path.expanduser(a.code_root))
+    code_root = os.path.abspath(code_root)
     inventory_problems = []
     repos = local_repos(code_root, problems=inventory_problems)
     slugs = repo_slugs(repos, problems=inventory_problems)
@@ -1364,7 +1380,7 @@ def main(argv=None):
     # run in the same process (the test suite does this constantly) starts from nothing.
     branches, listings = Memo(), Memo()
 
-    skills_dir = os.path.abspath(os.path.expanduser(a.skills_dir))
+    skills_dir = os.path.abspath(skills_dir)
     checks = [check_junctions(skills_dir)]
     if inventory_problems:
         inventory = Check("inventory", "repository inventory inspection coverage")

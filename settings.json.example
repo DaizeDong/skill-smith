@@ -1,0 +1,13 @@
+{
+  "fleet": {
+    "code_root": "/srv/acmecorp/skills",
+    "skills_dir": "~/.claude/skills",
+    "max_workers": 8,
+    "ci_warn_only": []
+  },
+  "attribution": {
+    "repos": [
+      "AcmeCorp/example-skill"
+    ]
+  }
+}

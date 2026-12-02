@@ -407,9 +407,11 @@ def measure_losses(rows, listing):
 
 def main():
     ap = argparse.ArgumentParser(description="Does the installed library fit in the prompt?")
-    ap.add_argument("--skills-dir", default=os.path.expanduser("~/.claude/skills"))
-    ap.add_argument("--code-root", default=os.path.expanduser("~/CodesClaude"),
-                    help="a skill resolving under here is OURS, and only OURS has a per-skill cap")
+    ap.add_argument("--skills-dir", default=argparse.SUPPRESS,
+                    help="default: settings /fleet/skills_dir")
+    ap.add_argument("--code-root", default=argparse.SUPPRESS,
+                    help="a skill resolving under here is OURS, and only OURS has a per-skill cap; "
+                         "default: settings /fleet/code_root")
     ap.add_argument("--installed-plugins",
                     default=os.path.expanduser("~/.claude/plugins/installed_plugins.json"))
     ap.add_argument("--per-skill-max", type=int, default=PER_SKILL_MAX)
@@ -425,6 +427,17 @@ def main():
     if configured_capacity is not None and configured_capacity <= 0:
         ap.error('--capacity must be positive')
 
+    if not (hasattr(a, "skills_dir") and hasattr(a, "code_root")):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import skill_config
+        try:
+            cfg = skill_config.load_config(__file__, cli=vars(a))
+            if cfg.get("settings", "/fleet") is None:
+                raise skill_config.ConfigError("settings /fleet is off")
+        except skill_config.ConfigProblem as exc:
+            ap.error("pass --skills-dir and --code-root, or configure settings /fleet (%s)" % exc)
+        a.skills_dir = str(cfg.path("settings", "/fleet/skills_dir"))
+        a.code_root = str(cfg.path("settings", "/fleet/code_root"))
     skills_dir = os.path.abspath(os.path.expanduser(a.skills_dir))
     code_root = os.path.abspath(os.path.expanduser(a.code_root))
     rows, problems = library_inventory(skills_dir, code_root,

@@ -299,6 +299,32 @@
       },
       "rebuild_or_restore": "Restore the PRIVATE companion revision; without it the manifest defaults apply",
       "max_bytes": 65536
+    },
+    {
+      "artifact_id": "config-settings",
+      "path_pattern": "config/settings.json",
+      "purpose": "Owner choices for the fleet check and the provenance mark: overrides only, never copies of defaults.",
+      "schema": "config.schema.json#/$defs/settings",
+      "producer": "The owner through skills/skill-smith/scripts/config_cli.py set, unset, init and migrate",
+      "consumer_or_final_deliverable": "skills/skill-smith/scripts/skill_config.py for fleet_check.py, budget_check.py, render_docs.py and apply_provenance.py",
+      "rebuild_or_restore": "Restore from the PRIVATE companion history; absent, every default applies and the fleet check stays off until settings /fleet/code_root is set.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while skill-smith reads configuration; a migration replaces it in place."
+      }
+    },
+    {
+      "artifact_id": "config-stamp",
+      "path_pattern": ".skill-config.json",
+      "purpose": "Which skill and schema version the companion's configuration follows, and the release that wrote it.",
+      "schema": "JSON object: skill, integer schema_version, release (vX.Y.Z)",
+      "producer": "skills/skill-smith/scripts/config_cli.py init and migrate --apply",
+      "consumer_or_final_deliverable": "skills/skill-smith/scripts/skill_config.py stamp check and the companion README badge",
+      "rebuild_or_restore": "Restore from the PRIVATE companion history; config_cli.py migrate rewrites it after a reviewed plan.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the companion holds configuration."
+      }
     }
   ]
 }

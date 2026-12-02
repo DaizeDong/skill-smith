@@ -3,7 +3,12 @@
 Create Claude Code skills that stay maintained: research first, a scaffold that selects what each
 skill needs, one real use as acceptance.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v2.0.0](https://img.shields.io/badge/Version-v2.0.0-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+<!-- /generated:badges -->
 
 ## What It Is
 
@@ -16,7 +21,9 @@ The layout offers a broad catalog of artifacts and selects by need. Every reposi
 PHILOSOPHY.md, a README and a CHANGELOG; contracts, task declarations and fixtures arrive with the
 change that makes their fact true; optional documents (setup and data guides, a roadmap, a
 contributing guide, a Chinese card and more) are created when a real reader needs them and recorded
-in `profile.json`. Whatever is selected has a consumer, an owner process and one home for its fact,
+in `.skill-profile.json`. Configuration is defined up front in each skill's `config.schema.json`,
+CONFIG.md and the README badges are generated from their homes, and real configs move to the schema
+through versioned migrations. Whatever is selected has a consumer, an owner process and one home for its fact,
 so it stays maintained. The full spec is
 [repo-layout.md](skills/skill-smith/reference/repo-layout.md); the workflow is
 [SKILL.md](skills/skill-smith/SKILL.md).
@@ -35,8 +42,11 @@ For a source checkout, with the local fleet-guards and fleet-style checkouts nam
 ```bash
 git clone https://github.com/DaizeDong/skill-smith.git
 cd skill-smith && git config core.hooksPath .githooks
-python -m pip install PyYAML -e "$(git config --get fleet.guards)"
+python -m pip install PyYAML "jsonschema>=4.17" -e "$(git config --get fleet.guards)"
 ```
+
+Settings (the fleet check and the attribution list) live in a private companion; see
+[CONFIG.md](CONFIG.md).
 
 The `skill_smith` Python package (source catalog and runtime adapters) builds from `pyproject.toml`;
 see [python-api.md](skills/skill-smith/reference/python-api.md).
@@ -47,10 +57,12 @@ see [python-api.md](skills/skill-smith/reference/python-api.md).
   that use.
 - The library budget check reflects the current host listing only.
 - Real runs write only to a PRIVATE `skill-smith-config` companion, laid out by
-  [storage.contract.json](storage.contract.json); without it, writers fail.
+  [storage.contract.json](storage.contract.json); without it, writers fail and the fleet check
+  exits 75.
 
 ## Documentation
 
+- [CONFIG.md](CONFIG.md)
 - [PHILOSOPHY.md](PHILOSOPHY.md)
 - [ROADMAP.md](ROADMAP.md)
 

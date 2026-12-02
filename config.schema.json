@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skill-config:skill-smith",
+  "title": "Skill-Smith Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["settings"],
+  "properties": {
+    "settings": {"$ref": "#/$defs/settings"}
+  },
+  "x-config": {
+    "schema_version": 1,
+    "skill": "skill-smith",
+    "discovery": {"env": "SKILL_SMITH_CONFIG", "sibling": "skill-smith-config"},
+    "documents": {"settings": {"artifact": "config-settings"}},
+    "commands": {"cli": "skills/skill-smith/scripts/config_cli.py"}
+  },
+  "$defs": {
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attribution"],
+      "description": "Owner choices for the fleet check and the provenance mark.",
+      "properties": {
+        "fleet": {
+          "type": "object",
+          "x-optional": true,
+          "additionalProperties": false,
+          "required": ["code_root"],
+          "description": "The daily read-only fleet check; off while absent. A user who never runs scripts/fleet_check.py needs nothing here.",
+          "properties": {
+            "code_root": {
+              "type": "string", "minLength": 1, "x-scope": "per-machine", "x-path": "external", "x-cli": "--code-root",
+              "examples": ["/srv/acmecorp/skills"],
+              "description": "Directory whose immediate Git working copies form the fleet; a skill resolving under it counts as the owner's."
+            },
+            "skills_dir": {
+              "type": "string", "minLength": 1, "default": "~/.claude/skills", "x-scope": "per-machine", "x-path": "home",
+              "x-cli": "--skills-dir",
+              "description": "Where installed skills are linked; the junction and budget checks read it."
+            },
+            "max_workers": {
+              "type": "integer", "minimum": 1, "maximum": 64, "default": 8, "x-scope": "per-machine",
+              "description": "Concurrent git and gh queries; changes how long the report takes, never what it asks."
+            },
+            "ci_warn_only": {
+              "type": "array", "default": [], "x-scope": "shared",
+              "items": {"$ref": "#/$defs/ci_exemption"},
+              "description": "Workflows whose red default-branch run is reported as WARN instead of FAIL, each with the reason printed in its row."
+            }
+          }
+        },
+        "attribution": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Which repositories carry the Built with skill-smith mark.",
+          "properties": {
+            "repos": {
+              "type": "array", "default": [], "uniqueItems": true, "x-scope": "shared",
+              "items": {"type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"},
+              "examples": [["AcmeCorp/example-skill"]],
+              "description": "Repositories, as owner/name, whose README gets the badge and whose CITATION.cff references skill-smith. Empty means no repository is attributed.",
+              "x-doc": "scripts/render_docs.py and scripts/apply_provenance.py read this list. When it cannot be read, the badge is left out and the run prints \"attribution unresolved\"; the next run with a readable list restores it. Only repositories owned by the skill-smith owner are ever marked."
+            }
+          }
+        }
+      }
+    },
+    "ci_exemption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "workflow", "reason"],
+      "description": "One workflow on one repository.",
+      "properties": {
+        "repo": {"type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", "x-scope": "shared",
+                 "examples": ["AcmeCorp/example-skill"], "description": "The repository as owner/name."},
+        "workflow": {"type": "string", "minLength": 1, "x-scope": "shared", "examples": ["build.yml"],
+                     "description": "The workflow file name."},
+        "reason": {"type": "string", "minLength": 1, "x-scope": "shared",
+                   "examples": ["The upstream mirror is red until its maintainer rebuilds it."],
+                   "description": "Why its redness is not actionable here; printed in the row."}
+      }
+    }
+  }
+}

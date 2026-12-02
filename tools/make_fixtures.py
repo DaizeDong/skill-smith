@@ -1,8 +1,11 @@
-"""Generate the synthetic public report examples; never imports runtime data."""
+"""Generate the synthetic public examples (fleet report and config); never imports runtime data."""
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
 
 
 def write_json(path, value):
@@ -25,6 +28,11 @@ def main():
         "warnings": [], "ci_execution": {}}
     for name in ("fleet-check-status.json.example", "fleet-check-status.json.tmp.example"):
         write_json(Path(args.out) / name, report)
+    spec = importlib.util.spec_from_file_location(
+        "_config_fixtures", REPO / "skills" / "skill-smith" / "assets" / "config" / "make_fixtures.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.config_examples(REPO, args.out)
 
 
 if __name__ == "__main__":
