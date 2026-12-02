@@ -153,5 +153,5 @@ cwd are accepted; a reported junction alias or another directory remains an unex
 
 The package reads caller-supplied sources and returns values; it does not prove a live loader,
 provider permissions, deployment, authentication or persistent workflow recovery. A change to its
-public API is a release (see `repo-layout.md` section 3.1) and is checked by running one real
+public API is a release (see `repo-layout.md` section 4.2) and is checked by running one real
 consumer.

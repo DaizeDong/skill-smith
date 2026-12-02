@@ -3,7 +3,7 @@
 ## The Body
 
 - SKILL.md holds the invariants, the step table and the load condition of each reference
-  ([repo-layout.md](repo-layout.md) section 2.4). Short procedures stay in it.
+  ([repo-layout.md](repo-layout.md) section 5.2). Short procedures stay in it.
 - `check_conformance.py` warns above 12,000 characters and fails above 16,000. Material moves to
   `reference/<step>.md` only when it has its own load condition, never for length alone.
 - Every relative path SKILL.md names resolves against the skill directory or the repository root.
