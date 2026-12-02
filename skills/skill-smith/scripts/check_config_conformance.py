@@ -103,7 +103,7 @@ def inventory(root, schema):
     declared = set()
     if schema:
         x = schema["x-config"]
-        declared |= set(x.get("env", {})) | {x["discovery"]["env"]}
+        declared |= set(x.get("env", {})) | {x["discovery"]["env"], x["discovery"]["env"][:-len("CONFIG")] + "DATA_DIR"}
         for doc, parts, node, _dyn in config_contract.template().Skill(os.path.join(root, "config.schema.json")).walk_leaves():
             if node.get("x-env"):
                 declared.add(node["x-env"])

@@ -131,12 +131,21 @@ def main_badges(root, version=None, decision=None):
 
 
 def visibility(owner, name):
+    """PUBLIC or PRIVATE as the host reports it: GitHub through gh, else the machine's visibility map
+    (~/.pii-guard/visibility.json, `owner/name` -> visibility); None when neither knows."""
     try:
         p = subprocess.run(["gh", "api", "repos/%s/%s" % (owner, name), "--jq", ".visibility"],
                            capture_output=True, text=True, timeout=30)
+        if p.returncode == 0 and p.stdout.strip():
+            return p.stdout.strip().upper()
     except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        known = load_json(os.path.expanduser(os.path.join("~", ".pii-guard", "visibility.json"))) or {}
+    except ValueError:
         return None
-    return p.stdout.strip().upper() if p.returncode == 0 else None
+    value = known.get(("%s/%s" % (owner, name)).lower()) if isinstance(known, dict) else None
+    return value.upper() if isinstance(value, str) else None
 
 
 def companion_badges(main, companion):

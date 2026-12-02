@@ -437,7 +437,7 @@ def check_provenance(root, owner):
     readme_cn = read(os.path.join(root, "README_CN.md"))
     missing = [part for part, ok in (
         ("CITATION.cff skill-smith reference", "title: skill-smith" in cff),
-        ("README badge", "Built with skill-smith" in readme),
+        ("README badge", "Built%20with-skill--smith" in readme),
         ("README section", apply_provenance.SECTION_EN in readme),
         ("README_CN section", readme_cn is None or apply_provenance.SECTION_CN in readme_cn)) if not ok]
     check("provenance: Built with skill-smith mark", WARN if missing else True,
