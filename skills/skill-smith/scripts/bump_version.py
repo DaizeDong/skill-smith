@@ -4,11 +4,17 @@
 The version's home is `.claude-plugin/plugin.json`. A release writes it, `pyproject.toml` and
 `CITATION.cff` when present (their version, and CITATION's date-released), and a new
 `## [X.Y.Z] - <date>` CHANGELOG section from the notes file, then commits exactly those files and
-tags the commit `vX.Y.Z`. It never pushes. See reference/repo-layout.md section 3.1.
+tags the commit `vX.Y.Z`. It never pushes. See reference/repo-layout.md section 4.
+
+It also performs the release steps the artifact catalog assigns: `--done R3,R5` removes those
+ROADMAP items (and ROADMAP.md with its profile.json entry and README link when none remain), and
+it prints for the release author the open ROADMAP items, the SECURITY.md reporting route to
+confirm, commits under skills/ since the last tag, and documents whose watched paths changed since
+the last tag without them. Printouts never block.
 
 Usage:
-  python bump_version.py <repo> patch|minor|major --notes NOTES.md [--baseline SHA]
-                         [--trailer "Co-Authored-By: ..."] [--dry-run]
+  python bump_version.py <repo> patch|minor|major --notes NOTES.md [--done R1,R2]
+                         [--baseline SHA] [--trailer "Co-Authored-By: ..."] [--dry-run]
 
 --baseline SHA  first release of a repository with no v tag: the section opens with
                 "Changes since `SHA`; earlier history is in git." and replaces a leftover
@@ -28,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_conformance import _PLACEHOLDER  # noqa: E402  placeholder detection has one home
+import artifact_catalog  # noqa: E402
 
 SEMVER = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PLUGIN = ".claude-plugin/plugin.json"
@@ -128,11 +135,60 @@ def plan(root, part, notes, baseline, date):
     return cur, new, edits
 
 
+def roadmap_edits(root, done):
+    """Edits that remove the --done ROADMAP items; with none left, ROADMAP.md goes (new text None)
+    together with its profile.json entry and README link. Raises ValueError on an unknown id."""
+    raw = read(os.path.join(root, "ROADMAP.md"))
+    if raw is None:
+        raise ValueError("--done given but ROADMAP.md is missing")
+    lines = raw.splitlines(keepends=True)
+    ids = {m.group(1) for m in map(artifact_catalog.ROADMAP_ITEM.match, lines) if m}
+    unknown = sorted(set(done) - ids)
+    if unknown:
+        raise ValueError("ROADMAP.md has no item %s" % ", ".join(unknown))
+    kept = [l for l in lines if not ((m := artifact_catalog.ROADMAP_ITEM.match(l)) and m.group(1) in done)]
+    if ids - set(done):
+        return [("ROADMAP.md", raw, "".join(kept))]
+    edits = [("ROADMAP.md", raw, None)]
+    prof = read(os.path.join(root, artifact_catalog.PROFILE))
+    if prof is not None:
+        data = artifact_catalog.load_profile(root)
+        data["selected"].pop("ROADMAP.md", None)
+        edits.append((artifact_catalog.PROFILE, prof, artifact_catalog.dump_profile(data)))
+    readme = read(os.path.join(root, "README.md")) or ""
+    out = re.sub(r"^- \[ROADMAP\.md\]\(ROADMAP\.md\)\r?\n", "", readme, flags=re.M)
+    if out != readme:
+        edits.append(("README.md", readme, out))
+    return edits
+
+
+def release_printout(root, last_tag):
+    """Reminders for the release author; never blocks (reference/repo-layout.md section 4)."""
+    since = [last_tag + "..HEAD"] if last_tag else []
+    commits = git(root, "log", "--oneline", *since, "--", "skills/", check=False)
+    if commits:
+        print("Commits under skills/ since %s (describe them in the notes):\n  %s"
+              % (last_tag or "the start", commits.replace("\n", "\n  ")))
+    if last_tag:
+        changed = git(root, "diff", "--name-only", last_tag, "HEAD", check=False).splitlines()
+        for doc, patterns in artifact_catalog.watched_docs(root):
+            if patterns and artifact_catalog.touches(changed, patterns) and not any(
+                    f == doc or f.startswith(doc) for f in changed):
+                print("Look at %s: its watched paths changed since %s without it." % (doc, last_tag))
+    items = [l.strip() for l in (read(os.path.join(root, "ROADMAP.md")) or "").splitlines()
+             if artifact_catalog.ROADMAP_ITEM.match(l)]
+    if items:
+        print("Open ROADMAP items (pass --done for any this release ships):\n  " + "\n  ".join(items))
+    if os.path.isfile(os.path.join(root, "SECURITY.md")):
+        print("Confirm the reporting route in SECURITY.md still works.")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("repo")
     ap.add_argument("part", choices=("patch", "minor", "major"))
     ap.add_argument("--notes", required=True, help="file with the release notes, written from the diff")
+    ap.add_argument("--done", default="", help="comma-separated ROADMAP ids this release ships")
     ap.add_argument("--baseline", help="commit the first release counts from (no earlier v tag)")
     ap.add_argument("--trailer", action="append", default=[], help="commit message trailer line")
     ap.add_argument("--dry-run", action="store_true")
@@ -152,8 +208,13 @@ def main(argv=None):
         return 1
     if a.baseline:
         a.baseline = git(root, "rev-parse", "--short", a.baseline)
+    last_tag = git(root, "describe", "--tags", "--abbrev=0", "--match", "v*", check=False) or None
+    release_printout(root, last_tag)
+    done = [d.strip() for d in a.done.split(",") if d.strip()]
     try:
         cur, new, edits = plan(root, a.part, notes, a.baseline, datetime.date.today().isoformat())
+        if done:
+            edits += roadmap_edits(root, done)
     except ValueError as exc:
         print("REFUSING: %s" % exc)
         return 1
@@ -169,16 +230,19 @@ def main(argv=None):
 
     print("%s: %s -> %s%s" % (root, cur, new, " (dry run)" if a.dry_run else ""))
     for rel in paths:
-        print("  %s %s" % ("would write" if a.dry_run else "write", rel))
+        print("  %s %s" % ("would change" if a.dry_run else "change", rel))
     if a.dry_run:
         return 0
     for rel, _old, text in edits:
+        if text is None:
+            os.remove(os.path.join(root, rel))
+            continue
         with open(os.path.join(root, rel), "w", encoding="utf-8", newline="") as f:
             f.write(text)
     message = "Release v%s" % new
     if a.trailer:
         message += "\n\n" + "\n".join(a.trailer)
-    git(root, "add", "--", *paths)
+    git(root, "add", "-A", "--", *paths)
     p = subprocess.run(["git", "commit", "-m", message, "--", *paths], cwd=root)
     if p.returncode:
         print("ERROR: release commit failed (exit %d); the version sites are written but not committed"
