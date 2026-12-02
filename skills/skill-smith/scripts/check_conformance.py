@@ -229,6 +229,13 @@ def check_selection(root):
                  if not str(m.get("reopen", "")).strip()]
     check("selected documents meet their contracts (%d)" % len(profile["selected"]), not problems,
           "; ".join(problems))
+    unrecorded = [p for e in artifact_catalog.load_catalog() if e["kind"] == "optional"
+                  for p in artifact_catalog.paths_of(e)
+                  if p not in profile["selected"] and p not in profile["pending"]
+                  and os.path.exists(os.path.join(root, *p.rstrip("/").split("/")))]
+    if unrecorded:
+        check("present optional documents are selected in " + artifact_catalog.PROFILE, WARN,
+              "add a selected entry with a why: " + ", ".join(unrecorded))
 
 
 # --- plugin.json and versions ---------------------------------------------------------------------

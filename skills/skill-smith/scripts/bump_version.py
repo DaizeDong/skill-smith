@@ -159,7 +159,26 @@ def roadmap_edits(root, done):
     out = re.sub(r"^- \[ROADMAP\.md\]\(ROADMAP\.md\)\r?\n", "", readme, flags=re.M)
     if out != readme:
         edits.append(("README.md", readme, out))
+    for doc in left_roadmap_links(root, {"README.md": out}):
+        print("Remove or reword the ROADMAP.md link in %s; ROADMAP.md is retired." % doc)
     return edits
+
+
+def left_roadmap_links(root, pending=None):
+    """'path:line' for every Markdown line outside ROADMAP.md that still links ROADMAP.md, reading
+    `pending` texts (path -> text after this release's edits) in place of the files on disk."""
+    pending = pending or {}
+    paths = [p for p in ("README.md", "README_CN.md", "CONTRIBUTING.md")
+             if os.path.isfile(os.path.join(root, p))]
+    for d, _, files in os.walk(os.path.join(root, "docs")):
+        paths += [os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
+                  for f in files if f.endswith(".md")]
+    found = []
+    for p in paths:
+        text = pending.get(p, read(os.path.join(root, *p.split("/"))) or "")
+        found += ["%s:%d" % (p, n) for n, line in enumerate(text.splitlines(), 1)
+                  if re.search(r"\]\((\.\./)*ROADMAP\.md[#)]", line)]
+    return found
 
 
 def release_printout(root, last_tag):

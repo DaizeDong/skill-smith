@@ -24,6 +24,7 @@ Requires PyYAML to validate the generated frontmatter.
 """
 import argparse
 import datetime
+import glob
 import json
 import os
 import re
@@ -308,6 +309,22 @@ def emit_config_bearing(root, name, force):
              json.dumps(contract, indent=2, ensure_ascii=False) + "\n", force)
 
 
+SMALL_WORDS = {"a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "of", "in", "on",
+               "at", "to", "by", "up", "via", "with", "from", "into", "over", "per"}
+
+
+def title_case(text):
+    """Chicago-style Title Case for a heading; a word with an inner capital (PII, vLLM) keeps its own."""
+    words = text.split()
+
+    def cap(w):
+        return w if any(c.isupper() for c in w[1:]) else w[:1].upper() + w[1:]
+
+    return " ".join(w.lower() if 0 < i < len(words) - 1 and w.lower() in SMALL_WORDS
+                    and not words[i - 1].endswith(":") else "-".join(map(cap, w.split("-")))
+                    for i, w in enumerate(words))
+
+
 def philosophy_md(name, phil):
     """PHILOSOPHY.md from the author's answers, or None when no real tradeoff is stated."""
     phil = phil or {}
@@ -319,7 +336,7 @@ def philosophy_md(name, phil):
            "## What It Will Not Trade Away\n", phil["refuses"].strip() + "\n",
            "## Boundaries\n", phil["boundaries"].strip() + "\n", "## Principles\n"]
     for p in principles:
-        out += ["### %s\n" % p["rule"].strip().rstrip("."),
+        out += ["### %s\n" % title_case(p["rule"].strip().rstrip(".")),
                 "%s Rejected alternative: %s\n" % (p["why"].strip(), p["rejects"].strip())]
     return "\n".join(out), principles
 
@@ -484,7 +501,9 @@ def main():
     for path, meta in selection["pending"].items():
         print("  pending: %s, until %s" % (path, meta["until"]))
     facts = [e for e in artifact_catalog.load_catalog() if e["kind"] == "fact" and e.get("ask")
-             and e["ask"]["id"] != "configuration" and answers.get(e["ask"]["id"])]
+             and e["ask"]["id"] != "configuration" and answers.get(e["ask"]["id"])
+             and not any(glob.glob(os.path.join(root, *p.rstrip("/").split("/")))
+                         for p in artifact_catalog.paths_of(e))]
     for e in facts:
         print("  expected with the change that makes it true: %s" % " or ".join(artifact_catalog.paths_of(e)))
     print("\nNext: write the SKILL.md procedure (reference/triggering.md), add only what a step uses,")

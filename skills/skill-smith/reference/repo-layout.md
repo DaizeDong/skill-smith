@@ -135,8 +135,9 @@ Only these are recorded in `profile.json` and linked from README.
 - Owner: the change author who commits to work adds the item. At release `bump_version.py` prints
   open items and `--done R3,R5` removes shipped ones; the notes describe the behavior. An abandoned
   item is deleted with its reason in the commit message.
-- Retire: last item done or dropped; `bump_version.py` deletes the file, its profile entry and its
-  README link.
+- Retire: last item done or dropped; `bump_version.py` deletes the file, its profile entry and the
+  standard README line `- [ROADMAP.md](ROADMAP.md)`, and prints every other README or docs line that
+  still links it, for the release author to remove or reword.
 
 **CONFIG.md**
 - When: a field needs instructions beyond its contract line (a credential, a per-machine value), or
@@ -299,7 +300,7 @@ Readers: `scaffold_skill.py`, `bump_version.py`, `check_conformance.py`, `artifa
 | `scripts/bump_version.py` | Release, as in 4.2 |
 | `scripts/artifact_catalog.py` | The doc pass: documents whose watched paths the staged diff touches without them; printout only |
 | `scripts/apply_provenance.py` | Writes the provenance badge and section from the target's CITATION.cff (5.5) |
-| `scripts/check_conformance.py` | SKILL.md metadata, size and pointers; `plugin.json` fields; version agreement; contract validity; placeholder text; PHILOSOPHY.md present; each selected document meets its contract; the fleet-guards privacy checks; provenance as WARN |
+| `scripts/check_conformance.py` | SKILL.md metadata, size and pointers; `plugin.json` fields; version agreement; contract validity; placeholder text; PHILOSOPHY.md present; each selected document meets its contract; a present optional document with no selected entry is a WARN; the fleet-guards privacy checks; provenance as WARN |
 | `scripts/dedup_check.py`, `scripts/budget_check.py` | Overlapping skills; the whole-library description budget |
 | `tools/make_fixtures.py`, `tools/render_diagrams.py` | Synthetic FIXTURE files; rendered `docs/diagrams/*.dot` for a target repository |
 | `scripts/fleet_check.py`, `scripts/set_repo_metadata.py`, `scripts/check_remote_conformance.py` | Fleet listing; GitHub metadata and its verification |
