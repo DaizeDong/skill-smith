@@ -55,6 +55,9 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
    Every repository carries the tracked `.githooks` shims; never bypass them.
 6. Every repository has PHILOSOPHY.md; other documents are selected by need and recorded in
    `.skill-profile.json`. A fact-driven file comes with the change that makes its fact true.
+   English is the base; when `creator_language` there is not English, README and each listed
+   pairable document have a full, natural copy in that language (Chinese via `haohao-shuohua`)
+   with the switcher, both languages edited in one commit (`reference/repo-layout.md` section 5.4).
 7. Configuration is defined up front in `config.schema.json`, never copied from an owner's files;
    real configs move to it through `migrations.json`, and a skill never writes its own config.
 8. A behavior change edits every Operating line it makes wrong in the same change, and a push that

@@ -11,6 +11,7 @@ ROADMAP items (and ROADMAP.md with its .skill-profile.json entry and README link
 and it re-renders the Version and Config Schema badges in README.md and README_CN.md. It prints for
 the release author the open ROADMAP items, the SECURITY.md reporting route to confirm, commits under
 skills/ since the last tag, documents whose watched paths changed since the last tag without them,
+commits since the last tag that edited one language's prose of a language pair but not the other,
 and, when config.schema.json changed since the last tag, the schema version change, the new
 transitions and the changed defaults for the notes. Printouts never block.
 
@@ -160,11 +161,16 @@ def roadmap_edits(root, done):
         data = artifact_catalog.load_profile(root)
         data["selected"].pop("ROADMAP.md", None)
         edits.append((artifact_catalog.PROFILE, prof, artifact_catalog.dump_profile(data)))
-    readme = read(os.path.join(root, "README.md")) or ""
-    out = re.sub(r"^- \[ROADMAP\.md\]\(ROADMAP\.md\)\r?\n", "", readme, flags=re.M)
-    if out != readme:
-        edits.append(("README.md", readme, out))
-    for doc in left_roadmap_links(root, {"README.md": out}):
+    pending = {}
+    for rel in ("README.md", "README_CN.md"):
+        readme = read(os.path.join(root, rel))
+        if readme is None:
+            continue
+        out = re.sub(r"^- \[ROADMAP(_CN)?\.md\]\(ROADMAP(_CN)?\.md\).*\r?\n", "", readme, flags=re.M)
+        if out != readme:
+            edits.append((rel, readme, out))
+        pending[rel] = out
+    for doc in left_roadmap_links(root, pending):
         print("Remove or reword the ROADMAP.md link in %s; ROADMAP.md is retired." % doc)
     return edits
 
@@ -197,6 +203,8 @@ def release_printout(root, last_tag):
         changed = git(root, "diff", "--name-only", last_tag, "HEAD", check=False).splitlines()
         for doc in artifact_catalog.stale_docs(root, changed):
             print("Look at %s: its watched paths changed since %s without it." % (doc, last_tag))
+    for line in artifact_catalog.one_language_commits(root, last_tag):
+        print("Note: one language only in %s; bring the other language level." % line)
     schema_notes(root, last_tag)
     items = [l.strip() for l in (read(os.path.join(root, "ROADMAP.md")) or "").splitlines()
              if artifact_catalog.ROADMAP_ITEM.match(l)]

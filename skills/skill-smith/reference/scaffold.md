@@ -20,12 +20,17 @@ round. Write the answers to a transient file:
                   "type": "object", "additionalProperties": false, "required": ["channel"], "description": "Where cards go.",
                   "properties": {"channel": {"type": "string", "x-scope": "per-user", "examples": ["general"],
                                              "description": "Channel that receives cards."}}}}}}},
-              "chinese_facing": false, "external_accounts": "setup needs a provider API key",
+              "creator_language": "zh-CN",
+              "creator_text": {"tagline": "一句话说清它做什么。", "summary": "用中文自然写成的简介。"},
+              "external_accounts": "setup needs a provider API key",
               "roadmap": [{"intent": "Planned behavior.", "done": "the real check that closes it"}]}
 }
 ```
 
-`philosophy` needs at least one real tradeoff; without one the scaffold stops, and you ask the
+`creator_language` is the language the creator writes in (`en` or a key of `languages` in the
+catalog); any other language needs `creator_text`, the tagline and summary written natively in it
+(Chinese through the haohao-shuohua skill), and the scaffold stops without it. `philosophy` needs at
+least one real tradeoff; without one the scaffold stops, and you ask the
 author rather than inventing principles. An answer may be `true` or a short neutral reason, which
 becomes the `why` in `.skill-profile.json`; it names no account or tool. `configuration` is an
 object with the settings code reads now (`documents`, plus `assets`, `secrets`, `env`, `defs` and
@@ -50,8 +55,11 @@ It writes:
   LICENSE, `.gitignore`, the `.githooks` shims with `core.hooksPath` set, `.dataclass.json`
   (audited empty until a writer exists), `.claude-plugin/plugin.json` at 0.1.0, and
   `skills/<name>/SKILL.md` with the principles as invariants linking PHILOSOPHY.md.
-- **Optional documents whose content exists now:** a README_CN card, ROADMAP.md with the committed
-  items, CONTRIBUTING.md. Each is recorded under `selected` in `.skill-profile.json`.
+- **Creator-language README:** when `creator_language` is not English, README_CN.md (or that
+  language's suffix) as a full document from `creator_text`, with the switcher in both READMEs
+  ([repo-layout.md](repo-layout.md) section 5.4).
+- **Optional documents whose content exists now:** ROADMAP.md with the committed items,
+  CONTRIBUTING.md. Each is recorded under `selected` in `.skill-profile.json`.
 - **Pending:** optional documents whose input is missing (setup guide, DATA.md, SECURITY.md and
   others), recorded under `pending` with their `until` condition. The change that produces that
   event writes the document and moves the entry.
@@ -60,7 +68,8 @@ It writes:
   vendored `skill_config.py` and `config_cli.py`, `tools/make_fixtures.py` with its synthetic
   `<file>.example` fixtures, `requirements.txt`, CONFIG.md and the README configuration section
   ([config-spec.md](config-spec.md); report with `python scripts/check_config_conformance.py <repo>`).
-- **Badges:** README.md and README_CN.md get the generated badge block (`scripts/render_docs.py`).
+- **Generated blocks:** both READMEs get the badge, install and docs blocks and the switcher
+  (`scripts/render_docs.py`).
 - **Provenance:** only when skill-smith's settings `/attribution/repos` names `<owner>/<name>`
   (owner DaizeDong): CITATION.cff and the provenance block. Otherwise the scaffold prints how to add
   it. Any other owner gets no CITATION.cff, badge or mention of skill-smith or DaizeDong.

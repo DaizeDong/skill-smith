@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Scaffold a skill repository from a short profile (reference/repo-layout.md section 3).
 
-Writes the required files (PHILOSOPHY.md from the author's real tradeoffs, README with its badge
-block, CHANGELOG and the fixed files, plus CITATION.cff and the provenance block when skill-smith's
-attribution list names the repository), then selects from assets/catalog/catalog.json by the
+Writes the required files (PHILOSOPHY.md from the author's real tradeoffs, README with its badge,
+install and documentation blocks, CHANGELOG and the fixed files, plus CITATION.cff and the
+provenance block when skill-smith's attribution list names the repository). When the creator's
+language is not English it also writes the creator-language README (README_CN.md for zh-CN) from
+`creator_text`, and both READMEs get the language switcher. It then selects from assets/catalog/catalog.json by the
 profile's answers: an optional document whose content exists now is written and recorded under
 `selected` in .skill-profile.json; one whose input is still missing is recorded under `pending` with
 its `until` condition. A `configuration` object (the settings code reads now) writes
@@ -21,7 +23,9 @@ Usage:
 answers.json is transient; only the selection is stored:
   {"philosophy": {"optimizes_for": "...", "refuses": "...", "boundaries": "...",
                   "principles": [{"rule": "...", "why": "...", "rejects": "..."}]},
-   "answers": {"<question id>": true, "roadmap": [{"intent": "...", "done": "..."}],
+   "answers": {"creator_language": "zh-CN",
+               "creator_text": {"tagline": "<one line in that language>", "summary": "<what it is, natural prose>"},
+               "<question id>": true, "roadmap": [{"intent": "...", "done": "..."}],
                "configuration": {"documents": {"settings": {"properties": {...}, "required": [...]},
                                                "products": {"collection": true, "item": {...}}},
                                  "assets": {"<id>": {"file": "config/<name>", "format": "text",
@@ -87,9 +91,8 @@ __DESC__ The full procedure is in [SKILL.md](skills/__NAME__/SKILL.md).
 
 ## Install
 
-```text
-/plugin install github:__OWNER__/__NAME__
-```
+<!-- generated:install -->
+<!-- /generated:install -->
 
 Or clone it and enable the privacy hooks:
 
@@ -98,22 +101,57 @@ git clone https://github.com/__OWNER__/__NAME__.git
 cd __NAME__ && git config core.hooksPath .githooks
 ```
 
+## Documentation
+
+<!-- generated:docs -->
+<!-- /generated:docs -->
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
 """
 
-README_CN_TMPL = """# __NAME__
+# Creator-language READMEs, keyed like `languages` in catalog.json. Each is a full document written
+# as a native speaker would, never a literal rendering of README_TMPL.
+README_LANG_TMPL = {"zh-CN": """# __NAME__
 
-__TAGLINE__
+__CREATOR_TAGLINE__
 
 <!-- generated:badges -->
 <!-- /generated:badges -->
 
-本仓库的权威说明是英文版 [README.md](README.md)，安装方法和使用限制以它为准。
+## 简介
 
-安装：`/plugin install github:__OWNER__/__NAME__`
-"""
+__CREATOR_SUMMARY__完整流程见 [SKILL.md](skills/__NAME__/SKILL.md)。
+
+## 安装
+
+<!-- generated:install -->
+<!-- /generated:install -->
+
+想直接用源码的话，克隆仓库后打开隐私钩子：
+
+```bash
+git clone https://github.com/__OWNER__/__NAME__.git
+cd __NAME__ && git config core.hooksPath .githooks
+```
+
+## 文档
+
+<!-- generated:docs -->
+<!-- /generated:docs -->
+
+## 许可
+
+MIT 许可，见 [LICENSE](LICENSE)。
+"""}
+CONFIG_SECTION = {
+    "en": ("## License", "## Configuration\n\nSettings live in a private companion repository; [CONFIG.md](CONFIG.md) "
+           "lists every field and the setup commands. It needs `jsonschema>=4.17` (`requirements.txt`) and the "
+           "`fleet_guards` package.\n\n"),
+    "zh-CN": ("## 许可", "## 配置\n\n设置放在一个私有伴生仓里，[CONFIG.md](CONFIG.md) 列出了每个字段和初始化命令。"
+              "运行需要 `jsonschema>=4.17`（见 `requirements.txt`）和 `fleet_guards` 包。\n\n"),
+}
 
 SKILL_TMPL = """---
 name: __YAML_NAME__
@@ -402,7 +440,6 @@ def select_optional(answers, sub):
     An answer that calls for a document the scaffold cannot write and that has no pending condition
     is a problem, never dropped silently."""
     writers = {
-        "readme_cn": lambda v: sub(README_CN_TMPL) if v is True else None,
         "roadmap": lambda v: roadmap_md(v) if isinstance(v, list) and v and all(
             str(i.get("intent", "")).strip() and str(i.get("done", "")).strip() for i in v) else None,
         "contributing": lambda v: sub(CONTRIBUTING_TMPL) if v is True else None,
@@ -461,6 +498,15 @@ def main():
     with open(a.profile, encoding="utf-8") as f:
         profile_in = json.load(f)
     answers = profile_in.get("answers") or {}
+    lang = answers.get("creator_language") or "en"
+    creator_text = answers.get("creator_text") or {}
+    if lang not in artifact_catalog.load_languages() or (lang != "en" and lang not in README_LANG_TMPL):
+        print("STOP: creator_language %r has no languages entry in catalog.json and README template here." % lang)
+        return 2
+    if lang != "en" and not all(str(creator_text.get(k, "")).strip() for k in ("tagline", "summary")):
+        print("STOP: creator_language %s needs creator_text {tagline, summary}, written natively in that "
+              "language (Chinese through the haohao-shuohua skill), not translated word for word." % lang)
+        return 2
 
     name = kebab(a.name)
     description = " ".join(a.description.split())
@@ -478,7 +524,9 @@ def main():
     today = datetime.date.today()
     values = {"__NAME__": name, "__TAGLINE__": a.tagline or description, "__DESC__": description,
               "__OWNER__": a.owner, "__VER__": a.version, "__DATE__": today.isoformat(),
-              "__YEAR__": str(today.year)}
+              "__YEAR__": str(today.year),
+              "__CREATOR_TAGLINE__": str(creator_text.get("tagline", "")).strip(),
+              "__CREATOR_SUMMARY__": str(creator_text.get("summary", "")).strip()}
 
     def sub(text):
         for key, value in values.items():
@@ -493,6 +541,7 @@ def main():
         return 2
     philosophy, principles = phil
     optional_files, selection, problems = select_optional(answers, sub)
+    selection["creator_language"] = lang
     if problems:
         print("STOP: these answers call for a document the scaffold cannot write:")
         for problem in problems:
@@ -538,21 +587,20 @@ def main():
     print("Scaffolding %s (v%s) at %s" % (name, a.version, root))
     os.makedirs(root, exist_ok=True)
     emit_guards(root, a.force, name, today.isoformat())
-    docs = ["PHILOSOPHY.md"] + sorted(optional_files)
-    readme = sub(README_TMPL).replace("## License", "## Documentation\n\n" + "".join(
-        "- [%s](%s)\n" % (d, d) for d in docs) + "\n## License", 1)
-    readme_cn = optional_files.pop("README_CN.md", None)
+    readme = sub(README_TMPL)
+    readme_cn = sub(README_LANG_TMPL[lang]) if lang != "en" else None
+    cn_path = artifact_catalog.pair_path("README.md", lang) if readme_cn else None
     if provenance:
         readme = apply_provenance.insert_section(readme, apply_provenance.SECTION_EN,
                                                  apply_provenance.section_en(name), ("## License",))
         if readme_cn:
             readme_cn = apply_provenance.insert_section(readme_cn, apply_provenance.SECTION_CN,
-                                                        apply_provenance.section_cn(name), ())
+                                                        apply_provenance.section_cn(name), ("## 许可",))
         write(os.path.join(root, "CITATION.cff"), apply_provenance.citation_cff(
             name, a.owner, a.version, description), a.force)
     write(os.path.join(root, "README.md"), readme, a.force)
     if readme_cn:
-        write(os.path.join(root, "README_CN.md"), readme_cn, a.force)
+        write(os.path.join(root, cn_path), readme_cn, a.force)
     write(os.path.join(root, "PHILOSOPHY.md"), philosophy, a.force)
     for path, content in optional_files.items():
         write(os.path.join(root, *path.split("/")), content, a.force)
@@ -570,13 +618,14 @@ def main():
             for problem in problems:
                 print("  " + problem)
             return 2
-        readme_path = os.path.join(root, "README.md")
-        with open(readme_path, encoding="utf-8") as f:
-            text = f.read()
-        text = text.replace("## License", "## Configuration\n\nSettings live in a private companion repository; "
-                            "[CONFIG.md](CONFIG.md) lists every field and the setup commands. It needs "
-                            "`jsonschema>=4.17` (`requirements.txt`) and the `fleet_guards` package.\n\n## License", 1)
-        write(readme_path, text, True)
+        for rel, key in (("README.md", "en"), (cn_path, lang)):
+            if not rel:
+                continue
+            readme_path = os.path.join(root, rel)
+            with open(readme_path, encoding="utf-8") as f:
+                text = f.read()
+            anchor, section = CONFIG_SECTION[key]
+            write(readme_path, text.replace(anchor, section + anchor, 1), True)
     for rel, _old, text in render_docs.planned(root, version=a.version, decision=decision):
         write(os.path.join(root, *rel.split("/")), text, True)
 

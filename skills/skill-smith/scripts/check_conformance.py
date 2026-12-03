@@ -5,7 +5,8 @@ Usage:  python check_conformance.py <repo_dir>
 
 Checks what keeps a repository true, not its form: SKILL.md metadata, size and pointers,
 `plugin.json` fields, version agreement, contract validity, the config schema with its vendored
-loader and synthetic examples, Derived blocks in sync (README badges, CONFIG.md), placeholder text,
+loader and synthetic examples, Derived blocks in sync (README badges, language blocks, CONFIG.md),
+placeholder text, the language pairs `.skill-profile.json` calls for,
 PHILOSOPHY.md and that each document selected in .skill-profile.json meets its catalog contract,
 plus the privacy checks run from the local fleet-guards and fleet-style checkouts. The provenance
 mark and the configuration applicability are WARNs.
@@ -233,8 +234,6 @@ def check_selection(root):
             problems.append("CONFIG.md without config.schema.json")
         elif doc == "DATA.md" and not os.path.isfile(os.path.join(root, "storage.contract.json")):
             problems.append("DATA.md without storage.contract.json")
-        elif doc == "README_CN.md" and (re.search(r"^\s*\|", text, re.M) or "```" in text):
-            problems.append("README_CN.md is a card: no tables or command blocks")
         elif doc.startswith(("docs/decisions/", "docs/evidence/")) and os.path.isdir(path):
             undated = [f for f in os.listdir(path) if not re.match(r"\d{4}-\d{2}-\d{2}-", f)]
             if undated:
@@ -255,6 +254,35 @@ def check_selection(root):
     if unrecorded:
         check("present optional documents are selected in " + artifact_catalog.PROFILE, WARN,
               "add a selected entry with a why: " + ", ".join(unrecorded))
+    check_pairs(root, profile)
+
+
+def check_pairs(root, profile):
+    """Each language pair the profile calls for exists, and both files carry the switcher."""
+    import artifact_catalog
+    lang = artifact_catalog.creator_language(profile)
+    if "creator_language" not in profile:
+        note("creator_language not recorded in %s: English only, no language pairs" % artifact_catalog.PROFILE)
+        if os.path.isfile(os.path.join(root, "README_CN.md")):
+            check("language pairs", WARN, "README_CN.md present: record creator_language and drop its selected entry")
+        return
+    if lang not in artifact_catalog.load_languages():
+        check("language pairs", False, "creator_language %s has no entry under languages in catalog.json" % lang)
+        return
+    problems = ["%s is not pairable in catalog.json" % d for d in profile.get("paired") or []
+                if artifact_catalog.pairable(d) is None]
+    pairs = artifact_catalog.pairs(root, profile)
+    for en, cn in pairs:
+        for doc in (en, cn):
+            text = read(os.path.join(root, *doc.split("/")))
+            if text is None:
+                problems.append("%s missing" % doc)
+            elif "<!-- generated:languages -->" not in text:
+                problems.append("%s has no switcher; run scripts/render_docs.py" % doc)
+    if lang != "en" or pairs:
+        check("language pairs (%d, %s)" % (len(pairs), lang), not problems, "; ".join(problems))
+    else:
+        note("creator_language en: no language pairs")
 
 
 # --- plugin.json and versions ---------------------------------------------------------------------
@@ -359,7 +387,7 @@ def check_configuration(root):
     except Exception as exc:  # noqa: BLE001  report, never crash the checker
         drift = ["unrenderable (%s)" % type(exc).__name__]
     converted = "<!-- generated:badges -->" in (read(os.path.join(root, "README.md")) or "")
-    check("Derived blocks current (badges, CONFIG.md)", True if not drift else (False if converted else WARN),
+    check("Derived blocks current (badges, language blocks, CONFIG.md)", True if not drift else (False if converted else WARN),
           ("run scripts/render_docs.py: " + ", ".join(drift)) if drift else "")
 
 

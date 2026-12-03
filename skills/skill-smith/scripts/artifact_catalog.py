@@ -5,11 +5,15 @@ condition and default watched paths, and of the README badge rules. A repo's opt
 documents are recorded in `.skill-profile.json` at its root (shape:
 `assets/catalog/skill-profile.schema.json`): `selected` (present, with `why` and repo-specific
 `watch`), `pending` (absent, with `until`) and `declined` (with `reopen`), plus `configuration`
-when the repo has no config schema and `badges` for extra README badges.
+when the repo has no config schema, `creator_language` and `paired` for the language pairs, and
+`badges` for extra README badges.
+
+Language pairs: English is the base. When `creator_language` is not English, README.md and every
+pairable document listed under `paired` have a creator-language copy (README_CN.md for zh-CN).
 
 Run as a script, it is the acceptance doc pass: it prints the required, derived and selected
-documents whose watched paths the staged diff touches while the document itself is not staged. It
-never blocks.
+documents whose watched paths the staged diff touches while the document itself is not staged, and
+each pair whose staged change edits one language's prose but not the other. It never blocks.
 
 Usage: python artifact_catalog.py <repo>
 
@@ -41,6 +45,81 @@ def load_catalog():
 def load_badges():
     """{"main": [rule], "companion": [rule]}: the ordered README badge rules."""
     return _catalog()["badges"]
+
+
+def load_languages():
+    """{code: {"name", "suffix", ...}}: the supported creator languages and their block strings."""
+    return _catalog()["languages"]
+
+
+def creator_language(profile):
+    return profile.get("creator_language") or "en"
+
+
+def pair_path(doc, lang):
+    """The creator-language copy of an English document: README.md -> README_CN.md for zh-CN."""
+    stem, ext = os.path.splitext(doc)
+    return stem + load_languages()[lang]["suffix"] + ext
+
+
+def pairable(doc, catalog=None):
+    """"always", "selectable" or None, from the document's catalog entry."""
+    return (entry_for(doc, catalog) or {}).get("pair")
+
+
+def pairs(root, profile=None):
+    """[(English document, creator-language copy)] the repository must keep; empty for English or an
+    unknown language (conformance reports the latter)."""
+    profile = profile or load_profile(root)
+    lang = creator_language(profile)
+    if lang == "en" or lang not in load_languages():
+        return []
+    docs = ["README.md"] + [d for d in profile.get("paired") or [] if d != "README.md"]
+    return [(d, pair_path(d, lang)) for d in docs]
+
+
+_BLOCK = re.compile(r"<!-- generated:([a-z0-9-]+) -->\n.*?<!-- /generated:\1 -->", re.S)
+
+
+def prose(text):
+    """Hand-written text only: generated blocks dropped, whitespace collapsed."""
+    return " ".join(_BLOCK.sub("", text or "").split())
+
+
+def _show(root, spec):
+    p = subprocess.run(["git", "show", spec], cwd=root, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    return p.stdout if p.returncode == 0 else ""
+
+
+def one_language(root, old, new, pair_list=None):
+    """[(changed doc, unchanged doc)] for pairs whose prose changed in one language only, comparing
+    revision `old` with `new` (a commit, or "" for the index, as in `git show :path`)."""
+    out = []
+    for en, cn in pair_list if pair_list is not None else pairs(root):
+        moved = [prose(_show(root, "%s:%s" % (old, d))) != prose(_show(root, "%s:%s" % (new, d)))
+                 for d in (en, cn)]
+        if moved[0] != moved[1]:
+            out.append((en, cn) if moved[0] else (cn, en))
+    return out
+
+
+def one_language_commits(root, since):
+    """["<sha>: <changed> without <unchanged>"] for commits after `since` (None: all) that edit one
+    language's prose of a pair but not the other."""
+    pair_list = pairs(root)
+    files = [d for pair in pair_list for d in pair]
+    if not files:
+        return []
+    rng = ["%s..HEAD" % since] if since else ["HEAD"]
+    p = subprocess.run(["git", "log", "--format=%h %p", *rng, "--", *files], cwd=root,
+                       capture_output=True, text=True)
+    out = []
+    for line in p.stdout.splitlines():
+        sha, *parents = line.split()
+        out += ["%s: %s without %s" % (sha, a, b)
+                for a, b in one_language(root, parents[0] if parents else sha + "^", sha, pair_list)]
+    return out
 
 
 def paths_of(entry):
@@ -169,6 +248,9 @@ def main(argv):
         print("Look at %s: the staged change touches its watched paths without it." % doc)
     if not stale:
         print("Doc pass: no watched document is touched without being staged.")
+    for done, left in one_language(root, "HEAD", ""):
+        print("Note: the staged change edits the prose of %s but not %s; edit both languages in this commit."
+              % (done, left))
     return 0
 
 

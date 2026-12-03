@@ -1,5 +1,9 @@
 # skill-smith
 
+<!-- generated:languages -->
+**English** | [简体中文](README_CN.md)
+<!-- /generated:languages -->
+
 Create Claude Code skills that stay maintained: research first, a scaffold that selects what each
 skill needs, one real use as acceptance.
 
@@ -20,8 +24,10 @@ every skill repository built with it follows. It routes repairs of existing skil
 The layout offers a broad catalog of artifacts and selects by need. Every repository has a
 PHILOSOPHY.md, a README and a CHANGELOG; contracts, task declarations and fixtures arrive with the
 change that makes their fact true; optional documents (setup and data guides, a roadmap, a
-contributing guide, a Chinese card and more) are created when a real reader needs them and recorded
-in `.skill-profile.json`. Configuration is defined up front in each skill's `config.schema.json`,
+contributing guide and more) are created when a real reader needs them and recorded in
+`.skill-profile.json`. English is the base language; when the creator writes another language, the
+README (and any pairable document the repository lists) also has a full copy in that language, such
+as README_CN.md, with a switcher at the top of both. Configuration is defined up front in each skill's `config.schema.json`,
 CONFIG.md and the README badges are generated from their homes, and real configs move to the schema
 through versioned migrations. Whatever is selected has a consumer, an owner process and one home for its fact,
 so it stays maintained. The full spec is
@@ -32,9 +38,11 @@ It is not an evaluation harness, a skill marketplace or a repair loop.
 
 ## Install
 
+<!-- generated:install -->
 ```text
 /plugin install github:DaizeDong/skill-smith
 ```
+<!-- /generated:install -->
 
 For a source checkout, with the local fleet-guards and fleet-style checkouts named by
 `git config fleet.guards` and `fleet.style`:
@@ -62,9 +70,11 @@ see [python-api.md](skills/skill-smith/reference/python-api.md).
 
 ## Documentation
 
+<!-- generated:docs -->
 - [CONFIG.md](CONFIG.md)
 - [PHILOSOPHY.md](PHILOSOPHY.md)
 - [ROADMAP.md](ROADMAP.md)
+<!-- /generated:docs -->
 
 ## Acknowledgements and Citation
 

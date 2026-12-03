@@ -4,6 +4,12 @@
 - `badges` in README.md and README_CN.md, from the badge rules in assets/catalog/catalog.json:
   plugin.json version and license, the config schema version, `.skill-profile.json` badges and the
   skill-smith attribution decision.
+- For each language pair (`creator_language` and `paired` in `.skill-profile.json`), in both files:
+  `languages`, the switcher line under the title (inserted when absent); `install`, the plugin
+  install command; `docs`, the documentation list in that language, linking the creator-language
+  copy of a document when one exists. `install` and `docs` are rendered where their markers are, and
+  a README without a `docs` block gets the CONFIG.md link instead. An attributed repository's
+  provenance section is rewritten in both languages.
 - CONFIG.md, which exists exactly when config.schema.json does: the blocks config-setup,
   config-documents, config-fields, config-assets, config-secrets, config-env and config-versions,
   from the schema, the storage rows and migrations.json. Prose outside the markers is kept.
@@ -192,6 +198,85 @@ def with_badges(text, badges):
     return "\n".join(lines[:at] + ["", block("badges", badges)] + lines[at:])
 
 
+# --- language pairs -------------------------------------------------------------------------------
+def switcher(doc, lang, en, cn):
+    """The switcher line for `doc` of a pair (en, cn): the current language in bold, the other linked."""
+    names = (artifact_catalog.load_languages()["en"]["name"], artifact_catalog.load_languages()[lang]["name"])
+    links = (os.path.basename(en), os.path.basename(cn))
+    return " | ".join("**%s**" % n if d == doc else "[%s](%s)" % (n, link)
+                      for n, d, link in zip(names, (en, cn), links))
+
+
+def with_switcher(text, body):
+    if "<!-- generated:languages -->" in text:
+        return put_block(text, "languages", body)
+    m = re.search(r"^# .*$", text, re.M)
+    at = m.end() if m else 0
+    return text[:at] + ("\n\n" if m else "") + block("languages", body) + ("" if m else "\n\n") + text[at:]
+
+
+def install_body(root):
+    plugin = load_json(os.path.join(root, ".claude-plugin", "plugin.json")) or {}
+    m = re.search(r"github\.com/([^/]+)/([^/]+?)/?$", plugin.get("homepage") or "")
+    owner, name = (m.group(1), m.group(2)) if m else origin(root)
+    return "```text\n/plugin install github:%s/%s\n```" % (owner, name)
+
+
+def doc_list(root):
+    """The reader documents the README lists: PHILOSOPHY.md, CONFIG.md when present, selected files."""
+    profile = artifact_catalog.load_profile(root)
+    docs = {"PHILOSOPHY.md"} | {d for d in profile["selected"] if not d.endswith("/")}
+    if os.path.isfile(os.path.join(root, "CONFIG.md")):
+        docs.add("CONFIG.md")
+    lang = artifact_catalog.creator_language(profile)
+    if lang != "en" and lang in artifact_catalog.load_languages():
+        docs.discard(artifact_catalog.pair_path("README.md", lang))
+    return sorted(d for d in docs if os.path.exists(os.path.join(root, *d.split("/"))))
+
+
+def docs_body(root, lang=None):
+    """The `docs` list in English, or in `lang` linking each creator-language copy that exists."""
+    out = []
+    for d in doc_list(root):
+        if lang:
+            cn = artifact_catalog.pair_path(d, lang)
+            if os.path.isfile(os.path.join(root, *cn.split("/"))):
+                out.append("- [%s](%s)" % (cn, cn))
+                continue
+            out.append("- [%s](%s)%s" % (d, d, artifact_catalog.load_languages()[lang].get("english_only", "")))
+        else:
+            out.append("- [%s](%s)" % (d, d))
+    return "\n".join(out)
+
+
+def pair_edits(root, decision, current):
+    """{relpath: new text} for both files of every language pair, starting from `current` texts."""
+    import apply_provenance
+    profile = artifact_catalog.load_profile(root)
+    lang = artifact_catalog.creator_language(profile)
+    out = {}
+    plugin = load_json(os.path.join(root, ".claude-plugin", "plugin.json")) or {}
+    name = plugin.get("name") or os.path.basename(root)
+    for en, cn in artifact_catalog.pairs(root, profile):
+        for doc, doc_lang in ((en, None), (cn, lang)):
+            text = current.get(doc, read(os.path.join(root, *doc.split("/"))))
+            if text is None:
+                continue
+            text = with_switcher(text, switcher(doc, lang, en, cn))
+            if doc in ("README.md", artifact_catalog.pair_path("README.md", lang)):
+                if "<!-- generated:install -->" in text:
+                    text = put_block(text, "install", install_body(root))
+                if "<!-- generated:docs -->" in text:
+                    text = put_block(text, "docs", docs_body(root, doc_lang))
+                heading, section, anchor = ((apply_provenance.SECTION_CN, apply_provenance.section_cn, "## 许可")
+                                            if doc_lang else (apply_provenance.SECTION_EN, apply_provenance.section_en,
+                                                              "## License"))
+                if decision == "yes" and re.search(r"^" + re.escape(heading), text, re.M):
+                    text = apply_provenance.insert_section(text, heading, section(name), (anchor,))
+            out[doc] = text
+    return out
+
+
 # --- CONFIG.md --------------------------------------------------------------------------------------
 def _skill(root):
     """The target's declarations through skill-smith's own loader template (no companion read)."""
@@ -372,7 +457,7 @@ def with_doc_link(text, present):
 # --- the artifact catalog index -------------------------------------------------------------------
 LAYOUT = "skills/skill-smith/reference/repo-layout.md"
 KINDS = {"required": "Required", "fact": "Fact-driven", "derived": "Derived", "optional": "Optional",
-         "companion": "Companion"}
+         "paired": "Paired", "companion": "Companion"}
 
 
 def catalog_table():
@@ -399,13 +484,19 @@ def planned(root, only=None, version=None, decision=None):
     schema = os.path.isfile(os.path.join(root, SCHEMA))
     if only in (None, "badges"):
         badges = main_badges(root, version, decision)
+        texts = {}
         for rel in ("README.md", "README_CN.md"):
             old = read(os.path.join(root, rel))
             if old is None:
                 continue
             new = with_badges(old, badges)
-            if rel == "README.md" and only is None:
+            if rel == "README.md" and only is None and "<!-- generated:docs -->" not in new:
                 new = with_doc_link(new, schema)
+            texts[rel] = new
+        if only is None:
+            texts.update(pair_edits(root, decision or attribution(root)[0], texts))
+        for rel, new in texts.items():
+            old = read(os.path.join(root, *rel.split("/")))
             if new != old:
                 edits.append((rel, old, new))
     if only in (None, "config") and schema:
@@ -441,7 +532,7 @@ def main(argv=None):
         if a.check:
             print("%s differs from its generated blocks" % rel)
             continue
-        with open(os.path.join(root, rel), "w", encoding="utf-8", newline="") as f:
+        with open(os.path.join(root, *rel.split("/")), "w", encoding="utf-8", newline="") as f:
             f.write(new)
         print("wrote %s" % rel)
     if not edits:

@@ -91,7 +91,7 @@ are Operating prose for the entries it lists.
 | `.skill-profile.json` | Fact-driven | The fact holds in code |  |  |
 | `CONFIG.md` | Derived | Follows `config.schema.json` |  | `config.schema.json`, `skills/*/config/migrations.json` |
 | `skills/*/scripts/skill_config.py`, `skills/*/scripts/config_cli.py` | Derived | Follows `config.schema.json` |  |  |
-| `README_CN.md` | Optional | Has the owner marked the repo Chinese-facing because Chinese-speaking users install and read it? |  | `README.md` |
+| `*_CN.md` | Paired | Which language does the creator write in (en, zh-CN)? Not English pairs README.md; a non-English answer also needs creator_text {tagline, summary} written in that language. |  |  |
 | `ROADMAP.md` | Optional | List committed public work a user would wait for, each with intent and done check (empty if none). |  |  |
 | `DATA.md` | Optional | Must users initialize, relocate or inspect the companion, or does retention matter? | the first writer and its storage contract exist | `storage.contract.json` |
 | `docs/setup.md` | Optional | Does setup need external accounts or several manual steps? | setup has been exercised once in a real run |  |
@@ -174,14 +174,6 @@ Stale for all of them: the real loader, installer, run or generator fails or dis
 
 Only these are recorded under `selected`, `pending` or `declined` in `.skill-profile.json` and
 linked from README.
-
-**README_CN.md**
-- When: the owner marks the repository Chinese-facing because Chinese-speaking users install and
-  read it. Chinese triggers alone are not a signal.
-- Content: a short card: purpose, why, install, links to the authority documents; no tables or
-  command blocks.
-- Owner: a change author who edits a README fact the card also states edits the card in that commit.
-- Stale: printed at release when README.md changed without it. Retire: the owner unmarks the repo.
 
 **ROADMAP.md**
 - When: public planned work a user or contributor would act on or wait for, with at least one
@@ -269,7 +261,8 @@ catalog entry.
 1. **Scaffold (intent).** `scaffold_skill.py --questions` prints the profile questions from
    `catalog.json`; the agent answers what research settles and asks the author the rest. The
    scaffold writes the required files, writes the optional documents whose content exists now
-   (README_CN card, ROADMAP with committed items, CONTRIBUTING) and records the others as pending
+   (ROADMAP with committed items, CONTRIBUTING, and the creator-language README when 5.4 calls for
+   it) and records the others as pending
    with their missing input. A `configuration` object writes `config.schema.json` and everything
    derived from it; otherwise the configuration decision is recorded as `none` or `pending`.
 2. **Implementation (facts).** Each change that makes a fact true writes the artifact it calls for
@@ -283,8 +276,8 @@ Answers are transient; only selections are stored.
 ### 3.2 The Record
 
 One file, `.skill-profile.json` at the repository root, holds the optional reader-facing
-documents, plus `configuration` (only `none` or `pending`, with `why` and `reopen`) and `badges`
-(extra README badges):
+documents, plus `configuration` (only `none` or `pending`, with `why` and `reopen`),
+`creator_language` and `paired` (5.4) and `badges` (extra README badges):
 
 ```json
 {
@@ -351,8 +344,8 @@ document. Readers: `scaffold_skill.py`, `render_docs.py`, `bump_version.py`, `ch
 |---|---|
 | `scripts/scaffold_skill.py` | Prints profile questions; writes required files and the optional documents the profile calls for; records pending ones; stops without a real tradeoff |
 | `scripts/bump_version.py` | Release, as in 4.2 |
-| `scripts/artifact_catalog.py` | The doc pass: documents whose watched paths the staged diff touches without them; printout only |
-| `scripts/render_docs.py` | Derived blocks: README badges and CONFIG.md link, CONFIG.md from the config schema |
+| `scripts/artifact_catalog.py` | The doc pass: documents whose watched paths the staged diff touches without them, and pairs edited in one language only; printout only |
+| `scripts/render_docs.py` | Derived blocks: README badges, install and docs lists, the language switcher, CONFIG.md from the config schema |
 | `scripts/config_contract.py`, `scripts/check_config_conformance.py` | The config schema checks and report ([config-spec.md](config-spec.md) section 8); `--inventory` for conversions |
 | `scripts/apply_provenance.py` | Writes CITATION.cff and the provenance section for a repository the attribution list names (5.5) |
 | `scripts/check_conformance.py` | SKILL.md metadata, size and pointers; `plugin.json` fields; version agreement; contract validity; placeholder text; PHILOSOPHY.md present; each selected document meets its contract; a present optional document with no selected entry is a WARN; the fleet-guards privacy checks; provenance as WARN |
@@ -407,8 +400,27 @@ trigger, tool policy or execution context; otherwise it becomes a `reference/` f
 
 ### 5.4 Language and Prose
 
-Each file has one authority language; README is English by default and a SKILL.md uses the single
-language of its triggers. Headings, table headers and labels use Title Case; sentences use sentence
+English is the base language of every reader document; a SKILL.md uses the single language of its
+triggers. The creator's language is recorded once, as `creator_language` in `.skill-profile.json`
+(absent means English; supported languages and their suffixes are `languages` in catalog.json).
+
+**Language pairs.** When `creator_language` is not English, README.md always has a creator-language
+copy (README_CN.md for zh-CN). PHILOSOPHY.md, DATA.md and `docs/setup.md` are pairable: each gets a
+copy only when listed under `paired`, because a real reader in that language needs it. Nothing else
+is paired.
+- Content: a full, natural document written as a native speaker would (Chinese through the
+  haohao-shuohua skill), never a literal rendering. Commands, paths and terms stay as they are.
+- Derived: `render_docs.py` writes the switcher under the title of both files (`**English** |
+  [简体中文](README_CN.md)` and the reverse) and renders the generated blocks of both READMEs in their
+  language: badges, the install command, the docs list (linking a document's copy when it exists,
+  else the English one marked as such) and an attributed repository's provenance section.
+- Owner: the change author edits both languages in the same commit. The doc pass and the release
+  printout note a pair whose prose changed in one language only; the note never blocks.
+- Stale: that note. Retire: `creator_language` becomes English, or a pairable document leaves
+  `paired`; the copy goes in that commit.
+- `check_conformance.py` reports a missing copy or switcher as a selected-document problem.
+
+Headings, table headers and labels use Title Case; sentences use sentence
 case. Published prose carries no en or em dash; the pre-commit shim runs fleet-style
 `dash_guard.py --staged --added-only`, and renderers of model text normalize with
 `re.sub(r"\s*[–—―]+\s*", ", ", s)`.
@@ -418,7 +430,7 @@ case. Published prose carries no en or em dash; the pre-commit shim runs fleet-s
 A skill repository owned by DaizeDong and named in skill-smith's settings `/attribution/repos`
 carries one mark: `CITATION.cff` with a `references` entry for skill-smith (the home of the fact), a
 `Built with skill-smith` README badge, and a short `## Acknowledgements and Citation` section
-(`## 致谢与引用` in a README_CN card). `LICENSE` stays the repository's own. `python
+(`## 致谢与引用` in README_CN.md). `LICENSE` stays the repository's own. `python
 scripts/apply_provenance.py <repo>` writes the section and CITATION.cff and re-renders the badge
 block; it refuses any repository whose origin owner is not DaizeDong or that the list does not name.
 When the list cannot be read, the badge is removed and "attribution unresolved" is printed. Repositories on other accounts never mention skill-smith or DaizeDong, and a CITATION.cff

@@ -93,6 +93,16 @@ schema, real configs move to it through versioned migrations, and only the owner
 anything the skill learns is DATA. Rejected alternative: describing the files that exist, which turns
 an accident of one installation into the contract.
 
+### English Base, Creator Language Beside It
+
+A short Chinese card next to an English README let the creator's own language quietly fall away,
+and readers in that language got a stub. English stays the base every tool and contributor can
+read, and when the creator writes another language the README (plus the few pairable documents a
+repository chooses) has a full, natural copy in it, with a switcher on both. The generated blocks
+render in both languages and a printout notes a commit that edits one language only, so the pair
+costs one edit, not a second maintenance job. Rejected alternative: machine-literal translations or
+an English-only fleet, which either read badly or drop the creator's readers.
+
 ### Printouts, Not New Gates
 
 Each added gate slowed every change while its failures were mostly noise; the privacy hooks are the

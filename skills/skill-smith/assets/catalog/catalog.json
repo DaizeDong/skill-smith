@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "_doc": "What tools read about each artifact: its kind (required, fact, derived, optional, companion), the scaffold question that signals it, the pending condition when the scaffold cannot write it yet, and its default watched paths. An entry names one `path` or, for one fact with several files, `paths`. A derived entry names the fact it follows from in `from`. scripts/render_docs.py renders the index in reference/repo-layout.md section 2 from this list; the prose contracts (When, Content, Owner, Stale, Retire) after that index describe its entries. `badges` holds the ordered README badge rules that scripts/render_docs.py applies.",
+  "_doc": "What tools read about each artifact: its kind (required, fact, derived, optional, companion), the scaffold question that signals it, the pending condition when the scaffold cannot write it yet, and its default watched paths. An entry names one `path` or, for one fact with several files, `paths`. A derived entry names the fact it follows from in `from`; a paired entry is a creator-language copy of an English document whose entry carries `pair` (`always`, or `selectable` when listed under `paired` in `.skill-profile.json`). `languages` maps each supported creator language to its file suffix, switcher name and the strings the renderer writes into that language's generated blocks. scripts/render_docs.py renders the index in reference/repo-layout.md section 2 from this list; the prose contracts (When, Content, Owner, Stale, Retire) after that index describe its entries. `badges` holds the ordered README badge rules that scripts/render_docs.py applies.",
   "artifacts": [
-    {"path": "PHILOSOPHY.md", "kind": "required", "watch": ["skills/*/SKILL.md"]},
-    {"path": "README.md", "kind": "required", "watch": [".claude-plugin/plugin.json", "skills/*/SKILL.md"]},
+    {"path": "PHILOSOPHY.md", "kind": "required", "pair": "selectable", "watch": ["skills/*/SKILL.md"]},
+    {"path": "README.md", "kind": "required", "pair": "always", "watch": [".claude-plugin/plugin.json", "skills/*/SKILL.md"]},
     {"path": "CHANGELOG.md", "kind": "required", "watch": []},
     {"path": "LICENSE", "kind": "required"},
     {"path": ".gitignore", "kind": "required"},
@@ -30,16 +30,16 @@
     {"path": "CONFIG.md", "kind": "derived", "from": "config.schema.json", "watch": ["config.schema.json", "skills/*/config/migrations.json"]},
     {"paths": ["skills/*/scripts/skill_config.py", "skills/*/scripts/config_cli.py"], "kind": "derived", "from": "config.schema.json"},
 
-    {"path": "README_CN.md", "kind": "optional", "writer": "readme_cn",
-     "ask": {"id": "chinese_facing", "why": "Chinese-facing repo", "question": "Has the owner marked the repo Chinese-facing because Chinese-speaking users install and read it?"},
-     "watch": ["README.md"]},
+    {"path": "*_CN.md", "kind": "paired", "from": "its English document",
+     "ask": {"id": "creator_language", "question": "Which language does the creator write in (en, zh-CN)? Not English pairs README.md; a non-English answer also needs creator_text {tagline, summary} written in that language."}},
+
     {"path": "ROADMAP.md", "kind": "optional", "writer": "roadmap",
      "ask": {"id": "roadmap", "why": "committed public work", "question": "List committed public work a user would wait for, each with intent and done check (empty if none)."}},
-    {"path": "DATA.md", "kind": "optional",
+    {"path": "DATA.md", "kind": "optional", "pair": "selectable",
      "ask": {"id": "companion_setup", "why": "companion needs user setup", "question": "Must users initialize, relocate or inspect the companion, or does retention matter?"},
      "until": "the first writer and its storage contract exist",
      "watch": ["storage.contract.json"]},
-    {"path": "docs/setup.md", "kind": "optional",
+    {"path": "docs/setup.md", "kind": "optional", "pair": "selectable",
      "ask": {"id": "external_accounts", "why": "setup needs external accounts", "question": "Does setup need external accounts or several manual steps?"},
      "until": "setup has been exercised once in a real run"},
     {"path": "docs/operations.md", "kind": "optional",
@@ -70,6 +70,10 @@
     {"path": "config/", "kind": "companion"},
     {"path": "secrets/README.md", "kind": "companion"}
   ],
+  "languages": {
+    "en": {"name": "English", "suffix": ""},
+    "zh-CN": {"name": "简体中文", "suffix": "_CN", "english_only": "（英文）"}
+  },
   "badges": {
     "main": [
       {"label": "Claude Code", "message": "Skill", "color": "D97757", "source": "always", "link": "https://docs.claude.com/en/docs/claude-code/skills"},

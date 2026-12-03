@@ -2,12 +2,6 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
-## [Unreleased]
-
-### Added
-
-- `reference/companion-repo.md` "State That Must Not Roll Back": every machine that writes the state branch also syncs it, so a restored machine gets its own mark back and sees the other machines' marks.
-
 ## [3.1.0] - 2026-12-02
 
 ### Added

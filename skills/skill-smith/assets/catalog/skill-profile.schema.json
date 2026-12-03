@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:skill-smith:skill-profile",
   "title": "Skill Profile",
-  "description": "A repository's .skill-profile.json: its optional-document selections, its configuration decision when it has no schema, and its extra README badges (reference/repo-layout.md section 3.2).",
+  "description": "A repository's .skill-profile.json: its optional-document selections, its configuration decision when it has no schema, its creator language and paired documents, and its extra README badges (reference/repo-layout.md section 3.2).",
   "type": "object",
   "required": ["schema_version", "selected", "pending", "declined"],
   "properties": {
@@ -37,6 +37,14 @@
         "why": {"type": "string", "minLength": 1},
         "reopen": {"type": "string", "minLength": 1}
       }
+    },
+    "creator_language": {
+      "description": "The language the creator writes in, a key of `languages` in catalog.json. Absent means English. Any other language pairs README.md with its creator-language copy.",
+      "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+    },
+    "paired": {
+      "description": "Documents beyond README.md that also get a creator-language copy; each must be marked pairable in catalog.json.",
+      "type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}
     },
     "badges": {
       "description": "Extra badges after the standard ones, such as an engine or a key dependency.",

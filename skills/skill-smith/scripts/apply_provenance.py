@@ -4,7 +4,7 @@
 The mark (reference/repo-layout.md section 5.5) goes only where skill-smith's own configuration
 lists the repository in settings /attribution/repos. Its home is the target's CITATION.cff, which
 carries a references entry for skill-smith; the command also writes an "Acknowledgements and
-Citation" section (致谢与引用 in a README_CN card) and re-renders the README badge block through
+Citation" section (致谢与引用 in README_CN.md) and re-renders the README badge block through
 render_docs.py, whose attribution rule adds the "Built with skill-smith" badge. The repository keeps
 its own LICENSE.
 
