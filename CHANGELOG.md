@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [3.2.0] - 2026-12-02
+
+### Added
+
+- Bilingual docs standard: English is the base, and `.skill-profile.json` records `creator_language` once. When it is not English, README.md always has a full, natural creator-language copy (README_CN.md for zh-CN), and PHILOSOPHY.md, DATA.md or `docs/setup.md` get one when listed under `paired`. The catalog lists the copies as Paired artifacts and holds the supported languages.
+- `render_docs.py` writes the language switcher under the title of both files and renders the `install` and `docs` blocks of both READMEs in their language, plus an attributed repository's provenance section.
+- `scaffold_skill.py` takes `creator_language` and `creator_text` and writes both READMEs with the switcher, install and docs blocks.
+- The doc pass (`artifact_catalog.py`) and the `bump_version.py` printout note a change that edits one language's prose of a pair but not the other; the note never blocks.
+- `check_conformance.py` reports a missing creator-language copy or switcher.
+- skill-smith carries README_CN.md.
+- `reference/companion-repo.md` "State That Must Not Roll Back": every machine that writes the state branch also syncs it, so a restored machine gets its own mark back and sees the other machines' marks.
+
+### Changed
+
+- The README_CN card and its `chinese_facing` question are replaced by the paired copy.
+
 ## [3.1.0] - 2026-12-02
 
 ### Added
