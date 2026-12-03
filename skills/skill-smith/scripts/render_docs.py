@@ -7,8 +7,9 @@
 - For each language pair (`creator_language` and `paired` in `.skill-profile.json`), in both files:
   `languages`, the switcher line under the title (inserted when absent); `install`, the plugin
   install command; `docs`, the documentation list in that language, linking the creator-language
-  copy of a document when one exists. `install` and `docs` are rendered where their markers are, and
-  a README without a `docs` block gets the CONFIG.md link instead. An attributed repository's
+  copy of a document when one exists. `install` and the English `docs` are rendered in README.md
+  wherever their markers are, paired or not, and a README without a `docs` block gets the CONFIG.md
+  link instead. An attributed repository's
   provenance section is rewritten in both languages.
 - CONFIG.md, which exists exactly when config.schema.json does: the blocks config-setup,
   config-documents, config-fields, config-assets, config-secrets, config-env and config-versions,
@@ -264,9 +265,7 @@ def pair_edits(root, decision, current):
                 continue
             text = with_switcher(text, switcher(doc, lang, en, cn))
             if doc in ("README.md", artifact_catalog.pair_path("README.md", lang)):
-                if "<!-- generated:install -->" in text:
-                    text = put_block(text, "install", install_body(root))
-                if "<!-- generated:docs -->" in text:
+                if doc_lang and "<!-- generated:docs -->" in text:
                     text = put_block(text, "docs", docs_body(root, doc_lang))
                 heading, section, anchor = ((apply_provenance.SECTION_CN, apply_provenance.section_cn, "## 许可")
                                             if doc_lang else (apply_provenance.SECTION_EN, apply_provenance.section_en,
@@ -490,8 +489,14 @@ def planned(root, only=None, version=None, decision=None):
             if old is None:
                 continue
             new = with_badges(old, badges)
-            if rel == "README.md" and only is None and "<!-- generated:docs -->" not in new:
-                new = with_doc_link(new, schema)
+            if only is None:
+                if "<!-- generated:install -->" in new:
+                    new = put_block(new, "install", install_body(root))
+                if rel == "README.md":
+                    if "<!-- generated:docs -->" in new:
+                        new = put_block(new, "docs", docs_body(root, None))
+                    else:
+                        new = with_doc_link(new, schema)
             texts[rel] = new
         if only is None:
             texts.update(pair_edits(root, decision or attribution(root)[0], texts))
