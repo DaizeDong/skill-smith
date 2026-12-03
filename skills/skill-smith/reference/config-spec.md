@@ -99,6 +99,10 @@ A secret is a name in `x-config.secrets` with ordered `sources`: `env:NAME` or
 `cfg.secret(name)` is the only resolver, inside the run. The loader never runs a program; a launcher
 that needs a vault resolves the value and injects env. A field that selects among credentials is
 `x-scope: secret` and `$ref: "#/$defs/secret_ref"`, a pattern that admits only those two forms.
+One exception: when no launcher runs between the owner's approval and the use (an interactive send that
+spends the approval in the same process), the run may resolve a vault reference in-process at the moment
+of use. That field is `x-scope: per-user` with a pattern for the vault form, the value never reaches a
+stored document, and its `x-doc` records why no launcher can inject it.
 Diagnostics name the document, pointer (dynamic segments as `*`), keyword and types, never a value.
 
 ## 3. Runtime Loader
