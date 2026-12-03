@@ -6,7 +6,8 @@ Generated blocks, all from declarations and none from what happens to exist on d
   from the committed stamp, task count).
 - `companion-configuration`: every declared document, asset and secret with path, purpose,
   required or optional, and setup command (from config.schema.json and storage.contract.json).
-- `companion-layout`: the DATA rows of storage.contract.json (or the `data` list of .dataclass.json).
+- `companion-layout`: the DATA rows of storage.contract.json (or the `data` list of .dataclass.json);
+  a row with `branch` lives on that orphan branch and is shown as `<branch>:<path>`.
 - `companion-tasks`: only when the main repository declares tasks.
 Hand-written purpose lines and runbook pointers stay outside the markers; on first conversion the
 old prose is moved below them. Presence and readiness belong to `config_cli.py doctor`, never here.
@@ -47,7 +48,8 @@ def declarations(main):
     """[(pattern, purpose, producer, artifact_id or None)] from the storage contract or .dataclass.json."""
     contract = render_docs.load_json(os.path.join(main, "storage.contract.json"))
     if contract and contract.get("artifacts"):
-        return [(a["path_pattern"], a.get("purpose", ""), a.get("producer", ""), a["artifact_id"])
+        return [(("%s:%s" % (a["branch"], a["path_pattern"])) if a.get("branch") else a["path_pattern"],
+                 a.get("purpose", ""), a.get("producer", ""), a["artifact_id"])
                 for a in contract["artifacts"]]
     dataclass = render_docs.load_json(os.path.join(main, ".dataclass.json"))
     if dataclass and dataclass.get("data"):
@@ -162,7 +164,7 @@ def top_level(pattern):
 
 
 def undeclared(companion, rows):
-    tops = [t for t in (top_level(r[0]) for r in rows) if t]
+    tops = [t for t in (top_level(r[0]) for r in rows if ":" not in r[0]) if t]
     found = []
     for entry in sorted(os.listdir(companion)):
         if entry in BASELINE or any(fnmatch.fnmatch(entry, t) for t in tops):

@@ -31,6 +31,11 @@ or more segments. A root catch-all is forbidden. Files matching no artifact or
 multiple artifacts are failures. `protected_paths` optionally identifies active or
 recovery paths that must never be retired by this checker.
 
+An artifact may set `branch` to the name of an orphan branch of the companion when its files must
+not roll back with `main` ([companion-repo.md](companion-repo.md), "State That Must Not Roll
+Back"). Its `path_pattern` is then relative to that branch's root, which is checked out at
+`<companion>/.git/<branch>`, not to the main worktree.
+
 `schema` names the existing domain schema or manifest. The shared inventory checks
 the contract structure, path coverage and sizes; it does not claim to validate
 private file contents. Keep domain-specific checkers and stronger manifests in
