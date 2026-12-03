@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [3.1.0] - 2026-12-02
+
+### Added
+
+- `reference/companion-repo.md` section "State That Must Not Roll Back": state that guards a companion's own history (high-water marks, never-reissued counters) lives on an orphan branch of the companion (`state/<name>` or `<name>`), checked out at `<companion>/.git/<name>` or written with plumbing, never in a separate repository. Writes are atomic and monotonic; sync fetches without `+`, fast-forwards (or merges only other machines' files) and never forces.
+- Storage contract artifacts may set `branch`; `companion_readme.py` lists those rows as `<branch>:<path>` and leaves them out of the top-level entry check.
+
 ## [3.0.0] - 2026-12-02
 
 - Configuration is defined up front in a skill's `config.schema.json` (JSON Schema 2020-12 with an `x-config` descriptor), replacing `config.contract.json` and the Markdown settings reference. Real configs reach it through `skills/<name>/config/migrations.json`.
