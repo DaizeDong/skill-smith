@@ -44,6 +44,11 @@ truncated or reverted ledger, a counter that must never be reissued. If it lived
   fast-forward (or by a merge commit when the remote changed only other machines' files), refuse
   when the remote changed this machine's own file, and push as a plain fast-forward. A
   non-fast-forward is an error, never a force.
+- Every machine that writes the branch also syncs it, not only the primary. A machine that writes
+  marks but never pushes them keeps them only on its own disk: a restore of that machine brings
+  back its ledger from `main` without its mark and the writer refuses, and it never sees the other
+  machines' marks either. Name each machine's own paths (for example `hwm.d/{machine}`) where the
+  nightly sync of every machine reads them.
 - Declare the files in the storage contract with `"branch": "<name>"`, paths relative to the
   branch root ([storage-contract.md](storage-contract.md)); the README lists them as
   `<name>:<path>`.
