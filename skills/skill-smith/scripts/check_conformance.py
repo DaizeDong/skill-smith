@@ -412,7 +412,8 @@ def inventory_literals(root):
         text = read(os.path.join(root, f)) or ""
         for i, line in enumerate(text.splitlines(), 1):
             for literal, address in needles.items():
-                if literal in line and "lay." not in line:
+                if "lay." not in line and re.search(r"""(^|["'/\\])%s(["'/\\]|$)""" % re.escape(literal), line) and (
+                        "." in literal or re.search(r"""[/\\]%s|%s[/\\]""" % (re.escape(literal), re.escape(literal)), line)):
                     print("  %s:%d  %s -> %s" % (f, i, literal, address))
 
 
