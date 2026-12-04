@@ -86,8 +86,9 @@ parameters: `lay.path("run-journal", run="r1")` is `data/runs/r1/journal.jsonl`.
 Other keys, and no more: `description` (required on every leaf, each-group, tree and branch),
 `format` (`json`, `jsonl`, `md`, `text`, `lines`, `xlsx`, `sqlite`, `binary`), `schema` (domain
 schema of a non-config file), `writer` (`skill` by default, `owner` or `importer`; config is always
-`owner`), `rebuild`, `protect` (retirement never selects it), `pinned`, and on secrets `track`
-(`versioned` in the private history, or `local`, ignored and machine-specific) and `recovery`
+`owner`), `rebuild`, `protect` (retirement never selects it), `pinned`, and on secrets `type: tree`
+(a directory store), `track` (`versioned` in the private history, or `local`, ignored and
+machine-specific) and `recovery`
 (`credential-store`, `re-login`, `provision` or `never-regenerate`; the concrete locator lives in the
 stamp, never in a public file).
 
@@ -107,8 +108,9 @@ skeleton paths and `.git` are never claimed. Branch and local nodes stay inside 
 `realpath`. `fleet_guards`' compiler refuses a layout that breaks a rule and names the address.
 
 **Joining config.** `config.schema.json` maps each document, asset and stored secret to a node, one
-way: `"documents": {"settings": {"node": "settings"}}`, secret sources `node:<address>#KEY`. A config
-collection has exactly one parameter, its map key. Generated docs show which schema reads which node.
+way: `"documents": {"settings": {"node": "settings"}}`, secret sources `node:<address>#KEY`. A
+document or asset names a config node, or a node under a pinned data node when an outside reader
+fixes its path. A config collection has exactly one parameter, its map key. Generated docs show which schema reads which node.
 
 ## 3. Designing the Tree
 

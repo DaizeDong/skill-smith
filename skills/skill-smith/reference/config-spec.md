@@ -90,7 +90,7 @@ source checkout. `init` writes only to a root named by `--config-dir` or `<SKILL
 <skill>-config/
   .companion            resolver marker, written by init
   .skill-config.json    stamp: {"skill": "...", "schema_version": N, "release": "vX.Y.Z"}
-  config/...            config nodes of layout.json: documents and assets; overrides only
+  config/...            config nodes of layout.json: documents and assets (pinned ones at the root)
   secrets/...           secret nodes; `track: local` ones are ignored, `versioned` ones kept
   automation/tasks.local.json
   data/                 the data nodes of layout.json

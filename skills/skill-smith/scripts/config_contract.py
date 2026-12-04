@@ -99,14 +99,15 @@ def _leaves(skill, out):
 
 
 def _rows(skill, out):
-    """Each document, asset and stored secret names a node (layout.json) or storage row that exists."""
+    """Each document, asset and stored secret names a node (layout.json) or storage row that exists;
+    a document or asset lives in config/ unless its node is pinned (an outside reader fixes its path)."""
     x, word = skill.x, "node" if skill.layout else "storage row"
 
     def row(ref, what, section):
         found = skill.rows.get(ref)
         if found is None:
             out.append("%s: no %s %s" % (what, word, ref))
-        elif skill.layout and found.get("section") != section:
+        elif skill.layout and found.get("section") != section and not (section == "config" and found.get("pinned")):
             out.append("%s: node %s is not in companion %s" % (what, ref, section))
         return found
 

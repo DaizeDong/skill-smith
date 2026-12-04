@@ -92,6 +92,7 @@
       "required": ["path", "description", "track", "recovery"],
       "properties": {
         "path": {"$ref": "#/$defs/path"},
+        "type": {"const": "tree", "description": "The secret is a directory whose files the skill owns as one opaque store."},
         "description": {"$ref": "#/$defs/text"},
         "format": {"enum": ["json", "jsonl", "md", "text", "lines", "xlsx", "sqlite", "binary"]},
         "writer": {"enum": ["skill", "owner", "importer"], "default": "skill"},
