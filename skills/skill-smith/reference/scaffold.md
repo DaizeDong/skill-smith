@@ -77,7 +77,10 @@ It writes:
 - **Storage:** a `storage` object (data, branch and local nodes and the optional skeleton parts,
   designed from the account `--questions` prints; [companion-layout.md](companion-layout.md) section
   3) completes `layout.json` and adds the address-usage line to SKILL.md. A skill that keeps nothing
-  gets no `layout.json` and no companion.
+  gets no `layout.json` and no companion. A storage-only skill (no `configuration` object) still gets
+  `skills/<name>/config/migrations.json` (identity 0 to 1); since it has no `config_cli.py`,
+  `companion_readme.py <repo> <companion>` writes its `.companion` marker and the
+  `.skill-config.json` stamp at schema 1 beside the generated `.gitignore`.
 
 Other fact-driven artifacts (task declarations, integrations, `reference/sources.md`, fixtures) are
 listed and written later, in the change that makes their fact true.

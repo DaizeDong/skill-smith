@@ -369,6 +369,12 @@ def emit_layout(root, value, force):
     write(os.path.join(root, ".dataclass.json"), json.dumps(dataclass, indent=2) + "\n", True)
 
 
+def migrations_text(summary):
+    """migrations.json at schema 1: the identity transition from an empty companion."""
+    return json.dumps({"transitions": [{"from": 0, "to": 1, "kind": "identity", "summary": summary}]},
+                      indent=2) + "\n"
+
+
 def emit_config(root, name, spec, force):
     """config.schema.json and everything derived from it; returns the problems found. The files are
     checked in a temporary copy first, so nothing is written unless the problems are empty."""
@@ -377,9 +383,8 @@ def emit_config(root, name, spec, force):
     import config_contract
     schema, _nodes, _secrets = config_schema(name, spec)
     skill = "skills/%s" % name
-    migrations = {"transitions": [{"from": 0, "to": 1, "kind": "identity", "summary": "Adopt config.schema.json"}]}
     files = [("config.schema.json", json.dumps(schema, indent=2, ensure_ascii=False) + "\n", force),
-             (skill + "/config/migrations.json", json.dumps(migrations, indent=2) + "\n", force)]
+             (skill + "/config/migrations.json", migrations_text("Adopt config.schema.json"), force)]
     files += [(skill + "/scripts/" + script, _read_asset(script), True)
               for script in ("skill_config.py", "config_cli.py")]
     files += [("tools/make_fixtures.py", _read_asset("make_fixtures.py"), force),
@@ -660,6 +665,10 @@ def main():
     write(os.path.join(root, "skills", name, "SKILL.md"), skill_text, a.force)
     if layout is not None:
         emit_layout(root, layout, a.force)
+        if not isinstance(configuration, dict):
+            # Storage only: the same transitions file, so a later layout change has a schema to move from.
+            write(os.path.join(root, "skills", name, "config", "migrations.json"),
+                  migrations_text("Adopt layout.json"), a.force)
     if isinstance(configuration, dict):
         problems = emit_config(root, name, configuration, a.force)
         if problems:

@@ -7,6 +7,7 @@ All notable changes to this project are documented here (Keep a Changelog style)
 ### Fixed
 
 - `config_cli.py migrate --apply` runs `git check-ignore` on every existing file under a `track: local` secret and refuses when one is not ignored or is staged.
+- A storage-only scaffold (a `storage` answer, no `configuration` object) now gets `skills/<name>/config/migrations.json`, and `companion_readme.py` writes its companion's `.companion` marker and `.skill-config.json` stamp at schema 1.
 
 ## [4.0.1] - 2026-12-04
 

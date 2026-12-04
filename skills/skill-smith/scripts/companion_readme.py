@@ -13,8 +13,9 @@ Generated blocks, all from declarations and none from what happens to exist on d
 - `companion-tasks`: only when the main repository declares tasks.
 Hand-written purpose lines and runbook pointers stay outside the markers; on first conversion the
 old prose is moved below them. Presence and readiness belong to `config_cli.py doctor`, never here.
-Under layout.json the .gitignore is generated (transient files plus each secret with track local);
-otherwise the baseline is written when the companion has none. Companion files that no node owns
+Under layout.json the .gitignore is generated (transient files plus each secret with track local),
+and a storage-only skill (no config.schema.json) also gets `.companion` and `.skill-config.json`
+at schema 1, since it has no config_cli.py to write them; otherwise the baseline is written when the companion has none. Companion files that no node owns
 are listed; nothing is deleted. See reference/companion-layout.md.
 
 Usage:
@@ -24,6 +25,7 @@ Usage:
 """
 import argparse
 import fnmatch
+import json
 import os
 import re
 import subprocess
@@ -205,6 +207,32 @@ def unowned(main, companion):
     return sorted(found.items())
 
 
+def skeleton(main, companion, check):
+    """A storage-only skill (layout.json, no config.schema.json) has no config_cli.py to stamp its companion:
+    write `.companion` and `.skill-config.json` at schema 1 here. With a schema, `config_cli.py init` owns both."""
+    if os.path.isfile(os.path.join(main, "config.schema.json")):
+        return 0
+    name = render_docs.load_json(os.path.join(main, "layout.json"))["skill"]
+    version = (render_docs.load_json(os.path.join(main, ".claude-plugin", "plugin.json")) or {}).get("version")
+    want = {".companion": name + "\n"}
+    if not os.path.isfile(os.path.join(companion, ".skill-config.json")):
+        want[".skill-config.json"] = json.dumps({"skill": name, "schema_version": 1,
+                                                 "release": "v" + version if version else None}, indent=2) + "\n"
+    status = 0
+    for rel, body in want.items():
+        path = os.path.join(companion, rel)
+        if render_docs.read(path) == body:
+            continue
+        if check:
+            print("%s is missing or names another skill" % rel)
+            status = 1
+        else:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(body)
+            print("wrote: %s" % path)
+    return status
+
+
 def undeclared(companion, rows):
     tops = [t for t in (top_level(r[0]) for r in rows if ":" not in r[0]) if t]
     found = []
@@ -226,9 +254,9 @@ def main():
     rows = declarations(main_root)
     layout_v2 = os.path.isfile(os.path.join(main_root, "layout.json"))
     readme = os.path.join(comp, "README.md")
+    status = skeleton(main_root, comp, a.check) if layout_v2 else 0  # first: the README badge reads the stamp
     current = render_docs.read(readme)
     text = render(main_root, comp, rows, current)
-    status = 0
     if a.check:
         if current != text:
             print("README.md differs from the generated blocks")
