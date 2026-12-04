@@ -93,6 +93,16 @@ schema, real configs move to it through versioned migrations, and only the owner
 anything the skill learns is DATA. Rejected alternative: describing the files that exist, which turns
 an accident of one installation into the contract.
 
+### Storage Is a Tree Designed From the Skill
+
+A companion layout traced from the files one owner happened to have grows a path pattern for every
+special case and has no top. Each skill instead declares one `layout.json` tree derived from the
+operations it promises: config, secrets and data in the companion, orphan branches for what must
+never roll back, and a local root for what may be lost, with a description on every node and an
+address that code asks for. Existing companions are rewritten into the tree by migrations, never the
+reverse. Rejected alternative: a flat list of patterns fitted to an existing companion, which keeps
+every accident and explains none.
+
 ### English Base, Creator Language Beside It
 
 A short Chinese card next to an English README let the creator's own language quietly fall away,
