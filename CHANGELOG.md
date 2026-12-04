@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [4.0.1] - 2026-12-04
+
+### Fixed
+
+- `check_conformance.py --inventory` lists only path-shaped companion literals (a file name, or a segment next to a separator), not every word that matches a node path.
+
 ## [4.0.0] - 2026-12-04
 
 ### Changed
