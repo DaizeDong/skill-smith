@@ -79,7 +79,9 @@ and `doctor` against both.
 `fleet_guards.runtime.companion_resolver(...).resolve_config_root(skill, explicit)` decides the
 root: `--config-dir`, then `<SKILL>_CONFIG` (both taken on trust), then `<SKILL>_DATA_DIR` only when
 its last segment is `data` and its parent proves itself as the companion, then the proven sibling
-`<skill>-config` (origin or `.companion` marker), else uninitialized. Every answer lies outside the
+`<skill>-config` (origin or `.companion` marker), else uninitialized. A skill with `layout.json`
+refuses `<SKILL>_DATA_DIR` in `skill_config.resolve_root` with the rename instruction, as `layout()`
+does, and its CONFIG.md says so. Every answer lies outside the
 source checkout. `init` writes only to a root named by `--config-dir` or `<SKILL>_CONFIG`.
 
 ### 2.2 Files

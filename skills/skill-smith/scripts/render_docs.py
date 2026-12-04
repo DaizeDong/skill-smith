@@ -431,9 +431,12 @@ def config_blocks(root):
     skill = _skill(root)
     x, cli = skill.x, skill.cli
     blocks = {}
-    setup = ["Discovery: `--config-dir`, then `%s`, then `%s_DATA_DIR` when it ends in `data`, then a "
-             "proven sibling `%s`." % (x["discovery"]["env"], x["discovery"]["env"][:-len("_CONFIG")],
-                                         x["discovery"]["sibling"]), "", "```bash",
+    env = x["discovery"]["env"]
+    if skill.layout:
+        found = "Discovery: `--config-dir`, then `%s`, then a proven sibling `%s`; `%s_DATA_DIR` is retired "                 "and refused." % (env, x["discovery"]["sibling"], env[:-len("_CONFIG")])
+    else:
+        found = "Discovery: `--config-dir`, then `%s`, then `%s_DATA_DIR` when it ends in `data`, then a "                 "proven sibling `%s`." % (env, env[:-len("_CONFIG")], x["discovery"]["sibling"])
+    setup = [found, "", "```bash",
              "%s init --config-dir <private-clone>" % cli]
     for doc, parts, node in skill.required_without_default():
         setup.append("%s set %s /%s <value>" % (cli, doc, "/".join(parts)))

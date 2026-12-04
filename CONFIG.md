@@ -7,7 +7,7 @@ To upgrade a companion after a release, run `python skills/skill-smith/scripts/c
 ## First Setup
 
 <!-- generated:config-setup -->
-Discovery: `--config-dir`, then `SKILL_SMITH_CONFIG`, then `SKILL_SMITH_DATA_DIR` when it ends in `data`, then a proven sibling `skill-smith-config`.
+Discovery: `--config-dir`, then `SKILL_SMITH_CONFIG`, then a proven sibling `skill-smith-config`; `SKILL_SMITH_DATA_DIR` is retired and refused.
 
 ```bash
 python skills/skill-smith/scripts/config_cli.py init --config-dir <private-clone>
