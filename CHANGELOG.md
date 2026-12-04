@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [4.2.0] - 2026-12-04
+
+### Added
+
+- `config_cli.py migrate`: a `data_moves` source may hold `*` in its last segment (`exports/*.json.gz` with a `to` ending in `/`). It moves every tracked file in that folder whose name matches and keeps each name, so a migration never lists real file names; the expanded moves are written only to the clone's `.git/skill-migrate/<transition>/plan.json`. `--local-only` routes untracked files through the same pattern.
+
 ## [4.1.0] - 2026-12-04
 
 ### Added
