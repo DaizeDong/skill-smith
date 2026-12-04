@@ -160,7 +160,9 @@ is unrecognized. `init` works on empty only; `migrate` on legacy (from 0) and be
 - `retire` lists source pointers dropped on purpose; every other unmatched source pointer is reported.
 - `default_changes`: `keep` writes the old default where the user had no value, `inherit` takes the
   new one. A set `legacy_env` variable whose value no file holds is a conflict; so is an existing
-  `data_moves` target. Migrations hold no real values; there are no down migrations.
+  `data_moves` target. A `data_moves` source may hold `*` in its last segment (`exports/*.json.gz` to
+  `data/exports/`) instead of naming each file. Migrations hold no real values or file names; there
+  are no down migrations.
 
 `migrate` prints its plan (transitions, file operations, unmatched pointers, moves, set legacy env
 names, stored-schema result) and never values. `--apply` needs every path it reads, writes, moves or

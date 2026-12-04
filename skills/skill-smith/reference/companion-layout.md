@@ -183,7 +183,10 @@ literals still in code.
 
 A layout change is a transition in `skills/<dir>/config/migrations.json` with `"kind": "layout"`,
 `"layout": "vN.json"` (a frozen copy of the target `layout.json` under `config/layouts/`, never edited
-after release), and the declared `data_moves` (`from`, `to`) and `data_deletes`. A description edit
+after release), and the declared `data_moves` (`from`, `to`) and `data_deletes`. A `from` whose last
+segment holds `*` within a name (`exports/*.json.gz`, with a `to` ending in `/`) moves every tracked
+file in that folder whose name matches and keeps each name, so a migration never lists real file
+names; the expanded moves are written only to the clone's `plan.json`. A description edit
 is not a transition. A fresh companion is stamped at the current version directly.
 
 `config_cli.py migrate` prints the plan; `--apply` writes the `.gitignore` from the target layout
