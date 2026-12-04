@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [Unreleased]
+
+### Fixed
+
+- `config_cli.py migrate --apply` runs `git check-ignore` on every existing file under a `track: local` secret and refuses when one is not ignored or is staged.
+
 ## [4.0.1] - 2026-12-04
 
 ### Fixed

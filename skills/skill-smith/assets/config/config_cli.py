@@ -18,6 +18,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +39,20 @@ def gitignore(skill):
     lay = layout_module().compile_value(sc._json(skill.repo / "layout.json"))
     return "# Generated from layout.json of %s; regenerate, do not edit.\n%s%s" % (
         skill.name, TRANSIENT, "".join(line + "\n" for line in lay.gitignore_lines()))
+
+
+def local_secret_files(skill, root):
+    """Existing files under the secrets that layout.json keeps machine-local (track local)."""
+    from fleet_guards.runtime import layout_module
+    lay = layout_module().compile_value(sc._json(skill.repo / "layout.json"))
+    star = lambda t: re.sub(r"\{[a-z][a-z0-9_]*\}", "*", t)
+    found = set()
+    for n in lay.nodes.values():
+        if n.place != "companion" or n.section != "secrets" or n.track != "local" or not n.template:
+            continue
+        pattern = star(n.dir) + "/**/*" if n.exclusive else star(n.template)
+        found.update(p.relative_to(root).as_posix() for p in Path(root).glob(pattern) if p.is_file())
+    return sorted(found)
 
 
 def out(text=""):
@@ -536,6 +551,12 @@ def cmd_migrate(skill, args):
         if leaked:
             raise sc.ConfigError("tracked files match the new ignore rules (%d); untrack them or fix layout.json: %s"
                                  % (len(leaked), ", ".join(shown_paths(skill, leaked[:5]))))
+        staged = set(git(root, "diff", "--cached", "--name-only").stdout.split())
+        exposed = [r for r in local_secret_files(skill, root)
+                   if r in staged or git(root, "check-ignore", "-q", "--", r, check=False).returncode]
+        if exposed:
+            raise sc.ConfigError("local secrets are not ignored or are staged (%d); fix layout.json or unstage: %s"
+                                 % (len(exposed), ", ".join(shown_paths(skill, exposed[:5]))))
         out("regenerate the companion README before the commit: companion_readme.py <main-repo> %s" % root)
     restore = sorted(set(existing) | set(p["removes"]))
     out("staged; review with git diff --cached, then commit:")
