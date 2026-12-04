@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [4.0.0] - 2026-12-04
+
+### Changed
+
+- **Companion layout v2.** A skill's companion is now one JSON tree, `layout.json` at the tool repository root, designed top-down from what the skill does: `config/`, `secrets/` and `data/` in the companion, orphan branches for state that never rolls back, and a machine-local root for losable caches. Every node has an address and a description; code asks `fleet_guards.runtime.layout` for an address instead of writing path literals. It replaces `storage.contract.json`, which unmigrated repositories keep.
+- `reference/companion-layout.md` replaces `reference/companion-repo.md` and `reference/storage-contract.md`: the skeleton, the tree grammar, the design procedure, addresses, branches, generated files, layout migrations and retirement.
+- Config descriptors name config nodes (`{"node": "settings"}`, secret sources `node:<address>#KEY`); the vendored loader and CLI (loader v2) read `layout.json` when present and storage rows otherwise. `config_cli.py init` writes no `data/.gitkeep` or `secrets/README.md` under a layout.
+- `migrations.json` accepts `"kind": "layout"` transitions with a frozen `config/layouts/vN.json`, `data_moves` and `data_deletes`; `migrate --apply` writes the `.gitignore` from the target layout first, resumes an interrupted move, and refuses when a tracked file would become ignored.
+- `companion_readme.py` renders the layout tree (descriptions, roots, pinned nodes and the config schema join), generates the companion `.gitignore` and lists files no node owns. `render_docs.py` renders the same tree into a selected DATA.md.
+- `scaffold_skill.py` writes `layout.json` from the configuration answer and a new `storage` answer; `--questions` prints the storage account questions. A skill that keeps nothing gets no layout and no companion.
+- `check_conformance.py` checks that `layout.json` compiles and matches `assets/companion/layout.schema.json`, warns on a stale companion README or `.gitignore` and on unowned companion files, and `--inventory` lists companion path literals in code. A stale vendored loader in a repository without `layout.json` is a WARN until it migrates.
+- The catalog lists `layout.json` (Fact-driven: does a real run keep anything?) in place of `storage.contract.json`.
+- `storage_contract.py` retires companion files of a `layout.json` repository; config, secrets, pinned and protected nodes are never retired.
+- skill-smith's own companion follows `layout.json` (config schema 2): superseded fleet reports move from `imports/` to `data/audits/`, and the retirement transaction moves to the machine-local root. Run `config_cli.py migrate --apply` on each companion clone.
+
+### Fixed
+
+- `scaffold_skill.py` stages SKILL.md before checking a new config schema, so the configuration answer no longer stops on the skill-directory rule.
+- `render_docs.py` renders the README install and docs blocks even when the repository has no language pair.
+- PHILOSOPHY.md states why storage is a tree designed from the skill.
+
 ## [3.2.0] - 2026-12-02
 
 ### Added
