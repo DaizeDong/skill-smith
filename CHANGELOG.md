@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [4.2.1] - 2026-12-04
+
+### Fixed
+
+- `layout.schema.json` accepts a secret declared `"type": "tree"` (a directory store), as fleet_guards' compiler and the migration already do.
+- The config check no longer requires a document or asset under a pinned data node to live in `config/`; a pinned path is fixed by an outside reader.
+
 ## [4.2.0] - 2026-12-04
 
 ### Added
