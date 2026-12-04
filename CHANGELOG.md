@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [4.1.0] - 2026-12-04
+
+### Added
+
+- `config_cli.py migrate --inventory-local`, `--apply --local-only` and `--finish`: each machine records its untracked and machine-local files (path, size, sha256) in `.git/skill-migrate/`, `--apply` adds `plan.json`, pre-images and a progress log, and transitions may declare `local_moves` for untracked files.
+
+### Fixed
+
+- `bump_version.py` decodes git output as UTF-8, so a config schema with non-ASCII text no longer stops a release.
+- `skill_config.py` refuses `<SKILL>_DATA_DIR` for skills with `layout.json`, with a rename instruction to `<SKILL>_CONFIG`.
+- `config_cli.py migrate --apply` runs `git check-ignore` on every existing file under a `track: local` secret and refuses when one is not ignored or is staged.
+- A storage-only scaffold (a `storage` answer, no `configuration` object) now gets `skills/<name>/config/migrations.json`, and `companion_readme.py` writes its companion's `.companion` marker and `.skill-config.json` stamp at schema 1.
+
 ## [4.0.1] - 2026-12-04
 
 ### Fixed
