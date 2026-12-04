@@ -13,7 +13,8 @@
   provenance section is rewritten in both languages.
 - CONFIG.md, which exists exactly when config.schema.json does: the blocks config-setup,
   config-documents, config-fields, config-assets, config-secrets, config-env and config-versions,
-  from the schema, the storage rows and migrations.json. Prose outside the markers is kept.
+  from the schema, the layout (or storage rows) and migrations.json. Prose outside the markers is kept.
+- `layout` in DATA.md (and DATA_CN.md) when layout.json exists: the tree with its descriptions.
 - The README Documentation list links CONFIG.md exactly when it exists.
 - `catalog` in skill-smith's own reference/repo-layout.md section 2: one index row per entry of
   assets/catalog/catalog.json.
@@ -287,6 +288,109 @@ def _skill(root):
     return module.Skill(os.path.join(root, SCHEMA))
 
 
+LAYOUT_FILE = "layout.json"
+
+
+def compile_layout(root):
+    """The compiled layout.json of a repository, or None when it has none (fleet_guards required)."""
+    value = load_json(os.path.join(root, LAYOUT_FILE))
+    if value is None:
+        return None
+    try:
+        from fleet_guards.runtime import layout_module
+    except ImportError as exc:
+        raise SystemExit('fleet_guards is not importable; run: pip install -e "$(git config --get fleet.guards)"') from exc
+    return layout_module().compile_value(value)
+
+
+def _config_join(root):
+    """{config address: how config.schema.json reads it}."""
+    schema = load_json(os.path.join(root, SCHEMA)) or {}
+    x = schema.get("x-config") or {}
+    joins = {}
+    for doc, spec in (x.get("documents") or {}).items():
+        joins[spec.get("node") or spec.get("artifact")] = "validated by `config.schema.json` document `%s`" % doc
+    for aid, spec in (x.get("assets") or {}).items():
+        joins[spec.get("node") or spec.get("artifact")] = "asset `%s`" % aid
+    for name, spec in (x.get("secrets") or {}).items():
+        for source in spec.get("sources", []):
+            if source.startswith("node:"):
+                joins[source[5:].split("#")[0]] = "secret `%s`" % name
+    return joins
+
+
+def layout_tree(root, skill_name=None):
+    """The layout.json tree as an indented Markdown list: path, address, description and attributes."""
+    lay = compile_layout(root)
+    joins = _config_join(root)
+    skill_name = skill_name or lay.skill
+    heads = {"companion:config": "`config/`: owner-written settings, never written by the skill",
+             "companion:secrets": "`secrets/`: credentials, never printed",
+             "companion:data": "`data/`: everything else the skill keeps",
+             "local": "local, `%%LOCALAPPDATA%%/skill-local/%s-<id8>/`: losable caches, logs and scratch" % skill_name}
+    branches = lay.value.get("branches") or {}
+    lines = []
+    for depth, label, node in lay.walk():
+        if node is None:
+            if label.startswith("branch:"):
+                name = label.split(":", 1)[1]
+                head = "branch `%s`, checked out at `.git/%s/`: %s" % (name, name, branches[name]["description"].rstrip("."))
+            else:
+                head = heads[label]
+            lines.append("- %s" % head)
+            continue
+        spec = node.spec
+        shown = spec.get("path") or ""
+        if node.shape == "collection":
+            shown = "%s/%s" % (shown, spec["entry"])
+        elif node.shape == "each":
+            shown = "%s/%s/" % (shown, spec["each"])
+        elif node.shape in ("tree", "group") and shown:
+            shown += "/"
+        if node.pinned:
+            shown = "%s (at the companion root)" % shown
+        attrs = []
+        if node.writer != "skill" and node.section != "config":
+            attrs.append("written by the %s" % node.writer)
+        if node.track:
+            attrs.append("%s, recovery %s" % ("versioned" if node.track == "versioned" else "local, ignored", node.recovery))
+        if node.protect:
+            attrs.append("protected")
+        if node.rebuild:
+            attrs.append("rebuild: `%s`" % node.rebuild)
+        if node.address in joins:
+            attrs.append(joins[node.address])
+        text = cell(node.description or "group").rstrip(".")
+        lines.append("%s- %s`%s`: %s%s." % ("  " * depth, ("`%s` " % shown) if shown else "", node.address, text,
+                                              (" (%s)" % "; ".join(attrs)) if attrs else ""))
+    return "\n".join(lines)
+
+
+def companion_gitignore(root):
+    """The companion .gitignore under layout.json; the same text config_cli.py init and migrate write."""
+    import importlib.util
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "config")
+    sys.path.insert(0, here)
+    try:
+        spec = importlib.util.spec_from_file_location("_config_cli_template", os.path.join(here, "config_cli.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(here)
+    lay = compile_layout(root)
+    return "# Generated from layout.json of %s; regenerate, do not edit.\n%s%s" % (
+        lay.skill, module.TRANSIENT, "".join(line + "\n" for line in lay.gitignore_lines()))
+
+
+def layout_body(root):
+    lay = compile_layout(root)
+    parts = ["`.companion`", "`.skill-config.json`", "`README.md`", "`.gitignore`"]
+    parts += ["`automation/tasks.local.json`"] if "automation" in lay.optional else []
+    parts += ["`notes/` (the owner's, never read by the skill)"] if "notes" in lay.optional else []
+    return "\n".join(["Generated from `layout.json`. Code asks for an address; the tree decides the path.", "",
+                      layout_tree(root), "", "Skeleton: %s." % ", ".join(parts)])
+
+
 def type_text(node, skill=None):
     t = node.get("type")
     text = " or ".join(t) if isinstance(t, list) else (t or "any")
@@ -390,7 +494,7 @@ def config_blocks(root):
     assets = x.get("assets", {})
     blocks["config-assets"] = "\n".join(
         ["| Asset | Path | Format | Required | Description |", "|---|---|---|---|---|"]
-        + ["| `%s` | `%s` | %s | %s | %s |" % (a, skill.rows[s["artifact"]]["path_pattern"], s["format"],
+        + ["| `%s` | `%s` | %s | %s | %s |" % (a, skill.rows[skill.ref_of(s)]["path_pattern"], s["format"],
                                                "yes" if s["required"] else "no", cell(s["description"]))
            for a, s in assets.items()]) if assets else "No assets are declared."
     secrets = x.get("secrets", {})
@@ -426,8 +530,8 @@ def render_config(root, current):
     skill_name = (load_json(os.path.join(root, SCHEMA)) or {}).get("x-config", {}).get("skill", "")
     text = current or (
         "# Configuration\n\nEverything %s reads from its private companion. The schema is "
-        "[config.schema.json](config.schema.json); the blocks below are generated from it, the storage "
-        "contract and the migrations, and the prose around them covers workflows.\n\nTo upgrade a companion "
+        "[config.schema.json](config.schema.json); the blocks below are generated from it, the companion "
+        "layout and the migrations, and the prose around them covers workflows.\n\nTo upgrade a companion "
         "after a release, run `%s migrate`, read the plan, then rerun it with `--apply` and commit in the "
         "companion.\n" % (skill_name, _skill(root).cli))
     for name, heading in SECTIONS:
@@ -509,6 +613,18 @@ def planned(root, only=None, version=None, decision=None):
         new = render_config(root, old)
         if new != old:
             edits.append(("CONFIG.md", old, new))
+    if only in (None, "config") and os.path.isfile(os.path.join(root, LAYOUT_FILE)):
+        for rel in ("DATA.md", "DATA_CN.md"):
+            old = read(os.path.join(root, rel))
+            if old is None:
+                continue
+            body = layout_body(root)
+            if "<!-- generated:layout -->" in old:
+                new = put_block(old, "layout", body)
+            else:
+                new = old.rstrip("\n") + "\n\n## %s\n\n%s\n" % ("Layout" if rel == "DATA.md" else "目录结构", block("layout", body))
+            if new != old:
+                edits.append((rel, old, new))
     if only in (None, "catalog"):
         old = read(os.path.join(root, LAYOUT))
         if old is not None and "<!-- generated:catalog -->" in old:

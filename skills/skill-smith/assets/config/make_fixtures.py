@@ -6,6 +6,7 @@ included so every field is shown. Run: python tools/make_fixtures.py --out .
 """
 import argparse
 import json
+import re
 from pathlib import Path
 
 
@@ -30,15 +31,34 @@ def build(schema, node):
     return {"integer": node.get("minimum", 0), "number": node.get("minimum", 0), "boolean": False}.get(kind, "example")
 
 
+def config_nodes(layout):
+    """{address: file pattern} for the config nodes of layout.json; a parameter reads as `*`."""
+    found = {}
+
+    def walk(nodes, base):
+        for address, node in (nodes or {}).items():
+            here = "/".join(p for p in (base, node.get("path")) if p)
+            if "entry" in node:
+                found[address] = re.sub(r"\{[a-z][a-z0-9_]*\}", "*", here + "/" + node["entry"])
+            elif "path" in node and "nodes" not in node:
+                found[address] = here
+            walk(node.get("nodes"), here)
+    walk(((layout.get("companion") or {}).get("config") or {}).get("nodes"), "config")
+    return found
+
+
 def config_examples(repo, out):
     """Write one example per declared document; returns the written names."""
     repo, out = Path(repo), Path(out)
     schema = json.loads((repo / "config.schema.json").read_text(encoding="utf-8"))
-    rows = {a["artifact_id"]: a["path_pattern"]
-            for a in json.loads((repo / "storage.contract.json").read_text(encoding="utf-8"))["artifacts"]}
+    if (repo / "layout.json").is_file():
+        rows = config_nodes(json.loads((repo / "layout.json").read_text(encoding="utf-8")))
+    else:
+        rows = {a["artifact_id"]: a["path_pattern"]
+                for a in json.loads((repo / "storage.contract.json").read_text(encoding="utf-8"))["artifacts"]}
     written = []
     for doc, spec in schema["x-config"]["documents"].items():
-        pattern = rows[spec["artifact"]]
+        pattern = rows[spec.get("node") or spec["artifact"]]
         node = schema["properties"][doc]
         value = build(schema, node)
         if "*" in pattern:

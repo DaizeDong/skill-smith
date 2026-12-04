@@ -10,7 +10,7 @@
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v3.2.0](https://img.shields.io/badge/Version-v3.2.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 <!-- /generated:badges -->
 
 ## 这是什么
@@ -45,7 +45,7 @@ python -m pip install PyYAML "jsonschema>=4.17" -e "$(git config --get fleet.gua
 
 - 验收只看一次真实使用，再加上 `check_conformance.py` 全部通过。这两项都证明不了它在那次使用之外同样好用。
 - 技能库描述预算检查只反映宿主当前列出的 skill。
-- 真实运行只写入私有的 `skill-smith-config` 伴生仓，布局见 [storage.contract.json](storage.contract.json)。伴生仓不在时，写入直接失败，fleet 检查以退出码 75 结束。
+- 真实运行只写入私有的 `skill-smith-config` 伴生仓，布局见 [layout.json](layout.json)。伴生仓不在时，写入直接失败，fleet 检查以退出码 75 结束。
 
 ## 文档
 

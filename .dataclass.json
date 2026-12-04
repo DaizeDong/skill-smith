@@ -16,6 +16,6 @@
     "fleet-check-status.json.tmp.example",
     "settings.json.example"
   ],
-  "_data_home": "Verified PRIVATE skill-smith-config companion via SKILL_SMITH_CONFIG or SKILL_SMITH_DATA_DIR; no in-repo fallback.",
+  "_data_home": "PRIVATE skill-smith-config companion laid out by layout.json and found via SKILL_SMITH_CONFIG or the proven sibling; no in-repo fallback.",
   "_package_audit": "The skill_smith package reads caller-supplied sources and returns values; it has no default output or cache."
 }

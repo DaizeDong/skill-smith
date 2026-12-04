@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check a skill repository against reference/repo-layout.md.
 
-Usage:  python check_conformance.py <repo_dir>
+Usage:  python check_conformance.py <repo_dir> [--inventory]
+
+--inventory also lists companion path literals still written in code, a migration aid for
+moving readers to layout addresses (reference/companion-layout.md).
 
 Checks what keeps a repository true, not its form: SKILL.md metadata, size and pointers,
 `plugin.json` fields, version agreement, contract validity, the config schema with its vendored
@@ -232,8 +235,9 @@ def check_selection(root):
             problems.append("CONFIG.md is derived from config.schema.json; remove its selected entry")
         elif doc == "CONFIG.md" and not os.path.isfile(os.path.join(root, "config.contract.json")):
             problems.append("CONFIG.md without config.schema.json")
-        elif doc == "DATA.md" and not os.path.isfile(os.path.join(root, "storage.contract.json")):
-            problems.append("DATA.md without storage.contract.json")
+        elif doc == "DATA.md" and not any(os.path.isfile(os.path.join(root, f))
+                                          for f in ("layout.json", "storage.contract.json")):
+            problems.append("DATA.md without layout.json")
         elif doc.startswith(("docs/decisions/", "docs/evidence/")) and os.path.isdir(path):
             undated = [f for f in os.listdir(path) if not re.match(r"\d{4}-\d{2}-\d{2}-", f)]
             if undated:
@@ -342,8 +346,85 @@ def check_manifest_and_versions(root, owner):
 
 
 # --- contracts and configuration -------------------------------------------------------------------
+def check_layout(root):
+    """layout.json compiles; when the companion is reachable, its README and .gitignore are current and
+    every companion file has an owning node."""
+    try:
+        from fleet_guards.runtime import layout
+    except ImportError as exc:
+        check("layout.json readers importable", False, '%s; run: pip install -e "$(git config --get fleet.guards)"' % exc)
+        return
+    try:
+        lay = layout(source_root=root)
+        check("layout.json compiles (%d nodes)" % len(lay.nodes), True)
+    except (OSError, ValueError) as exc:
+        check("layout.json compiles", False, str(exc))
+        return
+    try:
+        from jsonschema import Draft202012Validator
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "companion", "layout.schema.json")
+        with open(here, encoding="utf-8") as f, open(os.path.join(root, "layout.json"), encoding="utf-8") as g:
+            errors = list(Draft202012Validator(json.load(f)).iter_errors(json.load(g)))
+        check("layout.json matches layout.schema.json", not errors,
+              "; ".join("%s %s" % ("/".join(map(str, e.absolute_path)), e.validator) for e in errors[:4]))
+    except ImportError:
+        note("jsonschema absent: layout.json shape not checked against layout.schema.json")
+    try:
+        companion = lay.companion_root(required=False)
+    except (OSError, ValueError, RuntimeError) as exc:
+        check("companion resolvable", WARN, str(exc))
+        return
+    if companion is None:
+        note("companion not found on this machine; its README, .gitignore and files not checked")
+        return
+    import companion_readme
+    import render_docs
+    rows = companion_readme.declarations(root)
+    readme = render_docs.read(os.path.join(companion, "README.md"))
+    stale = [name for name, current, want in (
+        ("README.md", readme, companion_readme.render(root, str(companion), rows, readme)),
+        (".gitignore", render_docs.read(os.path.join(companion, ".gitignore")), render_docs.companion_gitignore(root)))
+        if current != want]
+    check("companion README and .gitignore generated from layout.json", WARN if stale else True,
+          "run scripts/companion_readme.py %s %s: %s" % (root, companion, ", ".join(stale)) if stale else "")
+    unowned = companion_readme.unowned(root, str(companion))
+    check("companion files have an owning node", WARN if unowned else True,
+          ", ".join("%s (%d)" % kv for kv in unowned[:6]) + ("; declare them in layout.json or remove them" if unowned else ""))
+
+
+def inventory_literals(root):
+    """Companion path literals in code: candidates to replace with layout addresses."""
+    try:
+        from fleet_guards.runtime import layout_module
+        lay = layout_module().compile_value(json.load(open(os.path.join(root, "layout.json"), encoding="utf-8")))
+    except (ImportError, OSError, ValueError) as exc:
+        print("inventory: layout.json unreadable (%s)" % exc)
+        return
+    needles = {}
+    for node in lay.nodes.values():
+        literal = (node.spec.get("path") or "")
+        if literal and len(literal) > 3 and "{" not in literal:
+            needles.setdefault(literal, node.address)
+    print("Companion path literals in code (a migration aid; addresses replace them):")
+    for f in tracked(root):
+        if not f.endswith((".py", ".ps1", ".sh", ".js", ".cmd")) and not f.startswith("automation/"):
+            continue
+        text = read(os.path.join(root, f)) or ""
+        for i, line in enumerate(text.splitlines(), 1):
+            for literal, address in needles.items():
+                if literal in line and "lay." not in line:
+                    print("  %s:%d  %s -> %s" % (f, i, literal, address))
+
+
 def check_contracts(root):
-    if not os.path.isfile(os.path.join(root, "storage.contract.json")):
+    has_layout = os.path.isfile(os.path.join(root, "layout.json"))
+    has_contract = os.path.isfile(os.path.join(root, "storage.contract.json"))
+    if has_layout and has_contract:
+        check("one storage declaration", False, "delete storage.contract.json; layout.json replaces it")
+    if has_layout:
+        check_layout(root)
+        return
+    if not has_contract:
         note("storage.contract.json absent; not checked")
     try:
         if os.path.isfile(os.path.join(root, "storage.contract.json")):
@@ -379,7 +460,10 @@ def check_configuration(root):
         problems = config_contract.problems(root)
         check("config.schema.json valid", not problems, "; ".join(problems[:6]))
         stale = ccc.loader_current(root, schema.get("x-config", {}).get("skill", ""))
-        check("vendored config loader current", not stale, "regenerate: " + ", ".join(stale) if stale else "")
+        migrated = os.path.isfile(os.path.join(root, "layout.json"))
+        check("vendored config loader current", True if not stale else (False if migrated else WARN),
+              ("regenerate: " + ", ".join(stale) + ("" if migrated else " (when the skill moves to layout.json)"))
+              if stale else "")
         if not problems:
             check_examples(root, config_contract.template().Skill(schema_path))
     try:
@@ -472,7 +556,7 @@ def check_provenance(root, owner):
           "missing %s; run scripts/apply_provenance.py" % ", ".join(missing) if missing else "")
 
 
-def main(root):
+def main(root, inventory=False):
     root = os.path.abspath(os.path.expanduser(root))
     owner = origin_owner(root)
     files = tracked(root)
@@ -501,10 +585,14 @@ def main(root):
                                  "%d WARN" % n_warn if n_warn else "") if s)
     print("%d/%d passed%s" % (len(results) - n_fail - n_warn, len(results),
                               "  (%s)" % tail if tail else ""))
+    if inventory and os.path.isfile(os.path.join(root, "layout.json")):
+        inventory_literals(root)
     return 1 if n_fail else 0
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Check a skill repository against reference/repo-layout.md.")
     ap.add_argument("repo_dir")
-    sys.exit(main(ap.parse_args().repo_dir))
+    ap.add_argument("--inventory", action="store_true", help="list companion path literals still in code")
+    args = ap.parse_args()
+    sys.exit(main(args.repo_dir, args.inventory))

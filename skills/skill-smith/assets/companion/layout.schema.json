@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skill-smith:companion-layout",
+  "title": "Companion Layout",
+  "description": "The shape of a skill's layout.json (reference/companion-layout.md). Rules a schema cannot state (unique addresses, directory ownership, canonical parameter patterns, reserved skeleton paths) are checked by fleet_guards' tools/layout.py when it compiles the file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["layout_version", "skill", "companion"],
+  "properties": {
+    "layout_version": {"const": 2, "description": "Version of this grammar, not of the companion; the companion's version is the stamp's schema_version."},
+    "skill": {"$ref": "#/$defs/address", "description": "The skill name, as in plugin.json."},
+    "description": {"type": "string"},
+    "companion": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The private companion: config/, secrets/ and data/, plus optional skeleton parts.",
+      "properties": {
+        "config": {"$ref": "#/$defs/section", "description": "Owner-written settings validated by config.schema.json; the skill never writes them."},
+        "secrets": {"$ref": "#/$defs/secrets", "description": "Credentials; never printed."},
+        "data": {"$ref": "#/$defs/section", "description": "Everything else the skill keeps, named by what it is."},
+        "optional": {
+          "type": "array", "uniqueItems": true,
+          "items": {"enum": ["automation", "notes"]},
+          "description": "automation/tasks.local.json when the skill ships scheduled tasks; notes/ for the owner's free-form notes."
+        }
+      }
+    },
+    "branches": {
+      "type": "object",
+      "description": "Orphan branches for state that never rolls back, each checked out at <companion>/.git/<branch>.",
+      "propertyNames": {"$ref": "#/$defs/address"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["description", "nodes"],
+        "properties": {"description": {"$ref": "#/$defs/text"}, "nodes": {"$ref": "#/$defs/nodes"}}
+      }
+    },
+    "local": {"$ref": "#/$defs/section", "description": "Losable caches, logs and scratch under %LOCALAPPDATA%/skill-local/<skill>-<id8>/."}
+  },
+  "$defs": {
+    "address": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "text": {"type": "string", "minLength": 1, "description": "Public text: synthetic only, no real names, services, accounts or values."},
+    "path": {"type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[^\\\\:*?\"<>|{}]+$", "description": "Literal relative POSIX path."},
+    "template": {"type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[^\\\\:*?\"<>|]+$", "description": "Relative POSIX path with {param} placeholders."},
+    "section": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"nodes": {"$ref": "#/$defs/nodes"}}
+    },
+    "secrets": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"nodes": {"type": "object", "propertyNames": {"$ref": "#/$defs/address"},
+                               "additionalProperties": {"$ref": "#/$defs/secret"}}}
+    },
+    "nodes": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/address"},
+      "additionalProperties": {"$ref": "#/$defs/node"}
+    },
+    "common": {
+      "type": "object",
+      "properties": {
+        "description": {"$ref": "#/$defs/text"},
+        "format": {"enum": ["json", "jsonl", "md", "text", "lines", "xlsx", "sqlite", "binary"]},
+        "schema": {"type": "string", "minLength": 1, "description": "Domain schema of a non-config file."},
+        "writer": {"enum": ["skill", "owner", "importer"], "default": "skill"},
+        "rebuild": {"type": "string", "minLength": 1, "description": "Command that recreates the node; absent means preserve it."},
+        "protect": {"type": "boolean", "description": "Retirement tooling never selects the node."},
+        "pinned": {"type": "boolean", "description": "Path relative to the companion root; only where an outside reader fixes it."}
+      }
+    },
+    "node": {
+      "oneOf": [
+        {"title": "file", "allOf": [{"$ref": "#/$defs/common"}],
+         "required": ["path", "description"], "not": {"anyOf": [{"required": ["entry"]}, {"required": ["each"]}, {"required": ["nodes"]}, {"required": ["type"]}]},
+         "properties": {"path": {"$ref": "#/$defs/path"}}},
+        {"title": "collection", "allOf": [{"$ref": "#/$defs/common"}],
+         "required": ["path", "entry", "description"], "not": {"anyOf": [{"required": ["each"]}, {"required": ["nodes"]}, {"required": ["type"]}]},
+         "properties": {"path": {"$ref": "#/$defs/path"}, "entry": {"$ref": "#/$defs/template"}, "params": {"$ref": "#/$defs/params"}}},
+        {"title": "each-group", "allOf": [{"$ref": "#/$defs/common"}],
+         "required": ["path", "each", "nodes", "description"], "not": {"anyOf": [{"required": ["entry"]}, {"required": ["type"]}]},
+         "properties": {"path": {"$ref": "#/$defs/path"}, "each": {"type": "string", "pattern": "^[^/]*\\{[a-z][a-z0-9_]*\\}[^/]*$"},
+                        "params": {"$ref": "#/$defs/params"}, "nodes": {"$ref": "#/$defs/nodes"}}},
+        {"title": "tree", "allOf": [{"$ref": "#/$defs/common"}],
+         "required": ["path", "type", "description"], "not": {"anyOf": [{"required": ["entry"]}, {"required": ["each"]}, {"required": ["nodes"]}]},
+         "properties": {"path": {"$ref": "#/$defs/path"}, "type": {"const": "tree"}}},
+        {"title": "group", "allOf": [{"$ref": "#/$defs/common"}],
+         "required": ["nodes"], "not": {"anyOf": [{"required": ["entry"]}, {"required": ["each"]}, {"required": ["type"]}]},
+         "properties": {"path": {"$ref": "#/$defs/path"}, "params": {"$ref": "#/$defs/params"}, "nodes": {"$ref": "#/$defs/nodes"}}}
+      ]
+    },
+    "secret": {
+      "type": "object",
+      "required": ["path", "description", "track", "recovery"],
+      "properties": {
+        "path": {"$ref": "#/$defs/path"},
+        "description": {"$ref": "#/$defs/text"},
+        "format": {"enum": ["json", "jsonl", "md", "text", "lines", "xlsx", "sqlite", "binary"]},
+        "writer": {"enum": ["skill", "owner", "importer"], "default": "skill"},
+        "track": {"enum": ["versioned", "local"], "description": "versioned: kept in the private history; local: ignored and machine-specific."},
+        "recovery": {"enum": ["credential-store", "re-login", "provision", "never-regenerate"],
+                     "description": "Generic class only; the concrete locator lives in the companion stamp under recovery.<address>."}
+      },
+      "additionalProperties": false
+    },
+    "params": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "not": {"const": "machine"}},
+      "additionalProperties": {"type": "string", "minLength": 1, "description": "Canonical regex: one-case classes, never a separator."}
+    }
+  }
+}

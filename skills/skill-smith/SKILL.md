@@ -33,8 +33,8 @@ writing any file, check it against [reference/repo-layout.md](reference/repo-lay
 | 6 | Install or publish within existing authorization | `reference/deploy.md` |
 | 7 | Release when shipped behavior changed | `scripts/bump_version.py`; `reference/repo-layout.md` section 4.2 |
 
-Load a reference only for its step. Companion layout: `reference/companion-repo.md` and
-`reference/storage-contract.md`. The `skill_smith` Python package: `reference/python-api.md`.
+Load a reference only for its step. Companion and `layout.json` (design, addresses, migration,
+retirement): `reference/companion-layout.md`. The `skill_smith` Python package: `reference/python-api.md`.
 Fleet check output or the daily task: `reference/fleet-checks.md`. Skill-smith's own settings (fleet
 check, attribution list): [CONFIG.md](../../CONFIG.md).
 
@@ -50,8 +50,9 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
    conditions; measure the whole library with `scripts/budget_check.py` before adding skills.
 4. Model and agent work uses installed `llmcall` and its current policy; do not pin a provider,
    model or fallback ladder.
-5. DATA lives only in the PRIVATE companion, resolved by `fleet_guards.runtime.companion_resolver`,
-   with no in-repo fallback. Public examples come only from `tools/make_fixtures.py`, synthetic.
+5. DATA lives only in the PRIVATE companion, laid out by `layout.json` (one tree designed from the
+   skill's operations, a description on every node) and reached by address through
+   `fleet_guards.runtime.layout`, with no in-repo fallback. Public examples come only from `tools/make_fixtures.py`, synthetic.
    Every repository carries the tracked `.githooks` shims; never bypass them.
 6. Every repository has PHILOSOPHY.md; other documents are selected by need and recorded in
    `.skill-profile.json`. A fact-driven file comes with the change that makes its fact true.

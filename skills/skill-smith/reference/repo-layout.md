@@ -5,7 +5,7 @@ to one. It is the single spec for what a skill repository may contain and how ea
 The machine-readable side of the catalog (kinds, scaffold questions, pending conditions, default
 watched paths, badge rules) is [assets/catalog/catalog.json](../assets/catalog/catalog.json). Configuration
 is specified in [config-spec.md](config-spec.md). Privacy rules are in the fleet-guards
-checkout's `docs/DATA_BOUNDARY.md`; companions are in [companion-repo.md](companion-repo.md).
+checkout's `docs/DATA_BOUNDARY.md`; companions are in [companion-layout.md](companion-layout.md).
 
 ## 1. Principles
 
@@ -78,7 +78,7 @@ are Operating prose for the entries it lists.
 | `config.schema.json` | Fact-driven | Which settings, assets and secrets does code read now? An object in the field template (scaffold_skill.py --questions), a short reason when settings are planned, or false. |  |  |
 | `skills/*/config/migrations.json` | Fact-driven | The fact holds in code |  | `config.schema.json` |
 | `skills/*/config/migrations/` | Fact-driven | The fact holds in code |  |  |
-| `storage.contract.json` | Fact-driven | Does a real run write output that must be kept? |  |  |
+| `layout.json` | Fact-driven | Does a real run keep anything? |  |  |
 | `*.example` | Fact-driven | The fact holds in code |  |  |
 | `automation/tasks.json` | Fact-driven | Does it run on a schedule or keep a resident process? |  |  |
 | `pyproject.toml`, `requirements.txt`, `package.json` | Fact-driven | The fact holds in code |  |  |
@@ -93,7 +93,7 @@ are Operating prose for the entries it lists.
 | `skills/*/scripts/skill_config.py`, `skills/*/scripts/config_cli.py` | Derived | Follows `config.schema.json` |  |  |
 | `*_CN.md` | Paired | Which language does the creator write in (en, zh-CN)? Not English pairs README.md; a non-English answer also needs creator_text {tagline, summary} written in that language. |  |  |
 | `ROADMAP.md` | Optional | List committed public work a user would wait for, each with intent and done check (empty if none). |  |  |
-| `DATA.md` | Optional | Must users initialize, relocate or inspect the companion, or does retention matter? | the first writer and its storage contract exist | `storage.contract.json` |
+| `DATA.md` | Optional | Must users initialize, relocate or inspect the companion, or does retention matter? | the first writer and its layout.json node exist | `layout.json` |
 | `docs/setup.md` | Optional | Does setup need external accounts or several manual steps? | setup has been exercised once in a real run |  |
 | `docs/operations.md` | Optional | Will a human pause, recover or rerun a scheduled pipeline? | the first manual rerun or recovery is exercised | `automation/tasks.json` |
 | `docs/upgrade.md` | Optional | The fact holds in code |  |  |
@@ -109,7 +109,8 @@ are Operating prose for the entries it lists.
 | `.companion` | Companion | Lives in the companion |  |  |
 | `.skill-config.json` | Companion | Lives in the companion |  |  |
 | `config/` | Companion | Lives in the companion |  |  |
-| `secrets/README.md` | Companion | Lives in the companion |  |  |
+| `secrets/` | Companion | Lives in the companion |  |  |
+| `data/` | Companion | Lives in the companion |  |  |
 <!-- /generated:catalog -->
 
 ### 2.1 Required in Every Repository
@@ -155,9 +156,9 @@ These follow from the repository's code and are never listed under `selected` in
 | Artifact | When | Content | Owner | Retire |
 |---|---|---|---|---|
 | `config.schema.json` and `skills/<name>/config/migrations.json` | Code reads a setting | Every document, asset, secret and field with type, default or requiredness, scope, override and description; the transitions that bring companions to it ([config-spec.md](config-spec.md)) | Change author, in the commit that changes a field, with its transition | Configuration removed |
-| CONFIG.md, `skills/<name>/scripts/skill_config.py` and `config_cli.py` | Derived: exist exactly when `config.schema.json` does | Generated blocks from the schema, storage rows and migrations; the vendored loader and owner CLI | `render_docs.py` and the loader template, rerun by the change author | The schema goes |
+| CONFIG.md, `skills/<name>/scripts/skill_config.py` and `config_cli.py` | Derived: exist exactly when `config.schema.json` does | Generated blocks from the schema, the layout and migrations; the vendored loader and owner CLI | `render_docs.py` and the loader template, rerun by the change author | The schema goes |
 | `.skill-profile.json` | Always, once scaffolded | Optional-document selections, the configuration decision when no schema exists, extra badges ([shape](../assets/catalog/skill-profile.schema.json)) | The change author who selects, defers or declines | Never |
-| `storage.contract.json` and the companion | The skill writes runtime output; the private remote exists before the first real data | The declared companion layout ([storage-contract.md](storage-contract.md)) | The change author who reshapes stored data edits the contract and ships the migration, tested on a copy of real companion data; major release if incompatible | No data remains that anything reads; the companion is archived, never deleted |
+| `layout.json` and the companion | A real run keeps anything; the private remote exists before the first real data | The companion tree, designed top-down from the skill's operations, a description on every node ([companion-layout.md](companion-layout.md)) | The change author who reshapes stored data edits the tree and ships the layout transition, rehearsed on a clone of the real companion; major release if incompatible | No data remains that anything reads; the companion is archived, never deleted |
 | `<data path>.example` | One per declared DATA path | Synthetic output of `tools/make_fixtures.py` only | Change author reruns the generator when a DATA shape changes | The DATA path is undeclared |
 | `automation/tasks.json` | A schedule or resident process | Declarations the scheduler console applies | Whoever changes the task, through the console flow | Last task removed |
 | Dependency manifests | A stated install step installs dependencies | The manifest that installer reads, one per ecosystem; a lockfile only when read | Change author, with the dependency change | No install step needs it |
@@ -189,9 +190,9 @@ linked from README.
 **DATA.md**
 - When: users must initialize, relocate or inspect the companion, or retention matters.
 - Content: initialization, read-degrades and write-fails behavior, retention, relocation and storage
-  migrations; the layout is linked to `storage.contract.json`. Never real records or a public-repo
-  data path.
-- Owner: the change author who changes storage behavior. Default watch: the storage contract.
+  migrations; its `layout` block is the tree generated from `layout.json`. Never real records or a
+  public-repo data path.
+- Owner: the change author who changes storage behavior. Default watch: `layout.json`.
 - Retire: with the companion.
 
 **Procedural guides** (`docs/setup.md`, `docs/upgrade.md`, `docs/operations.md`,
@@ -389,7 +390,7 @@ trigger, tool policy or execution context; otherwise it becomes a `reference/` f
 | What it is, install, limits | README |
 | How to run each step | SKILL.md, then `reference/` |
 | Config fields | `config.schema.json`; CONFIG.md is generated from it |
-| Storage layout | `storage.contract.json`; DATA.md links it |
+| Storage layout | `layout.json`; the companion README and DATA.md render it |
 | TOOL, FIXTURE or DATA class of each path | `.dataclass.json` |
 | Version | `plugin.json`; `bump_version.py` writes the rest |
 | Planned work | Public items in ROADMAP.md; private plans in the owner's tools |

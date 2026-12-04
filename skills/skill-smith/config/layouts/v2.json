@@ -1,0 +1,99 @@
+{
+  "layout_version": 2,
+  "skill": "skill-smith",
+  "companion": {
+    "config": {
+      "nodes": {
+        "settings": {
+          "path": "settings.json",
+          "format": "json",
+          "description": "Owner choices for the fleet check and the provenance mark; overrides only, never copies of defaults."
+        }
+      }
+    },
+    "data": {
+      "nodes": {
+        "fleet-status": {
+          "path": "fleet-check-status.json",
+          "format": "json",
+          "schema": "fleet_check.py report schema 2; synthetic example fleet-check-status.json.example",
+          "rebuild": "python skills/skill-smith/scripts/fleet_check.py",
+          "description": "Latest daily fleet check: coverage, verdict and every failing or unobserved row; replaced whole through a sibling .tmp file."
+        },
+        "runtime": {
+          "description": "Reviewed runtime selection inputs the owner maintains; an outside sync reads them by these paths.",
+          "nodes": {
+            "runtime-selection": {
+              "path": "runtime-selection.json",
+              "format": "json",
+              "writer": "owner",
+              "protect": true,
+              "description": "Runtime selection policy: entries with exact selectors, tasks, formats, requirements and tier."
+            },
+            "runtime-capabilities": {
+              "path": "runtime-capabilities.json",
+              "format": "json",
+              "writer": "owner",
+              "protect": true,
+              "description": "Observed runtime capabilities with status and evidence."
+            },
+            "overlay-roots": {
+              "path": "overlay-resource-roots.json",
+              "format": "json",
+              "writer": "owner",
+              "protect": true,
+              "description": "Approved source id to resource root bindings for overlays."
+            },
+            "role-equivalence": {
+              "path": "role-equivalence.json",
+              "format": "json",
+              "writer": "owner",
+              "protect": true,
+              "description": "Verified role equivalence observations keyed by exact artifact receipt."
+            }
+          }
+        },
+        "research": {
+          "path": "research",
+          "type": "tree",
+          "protect": true,
+          "description": "Step 0 research notes and sources, one dated folder per topic."
+        },
+        "design": {
+          "path": "design",
+          "type": "tree",
+          "protect": true,
+          "description": "Dated design records: proposals, critiques, dispositions and migration worklists for skill-smith and the skills it shapes."
+        },
+        "audits": {
+          "path": "audits",
+          "type": "tree",
+          "protect": true,
+          "description": "Dated fleet audit records, including superseded fleet check reports kept as evidence."
+        },
+        "maintenance": {
+          "path": "maintenance",
+          "type": "tree",
+          "description": "Reports and compact measurements of requested maintenance: inventories, retirements and cleanups."
+        },
+        "campaigns": {
+          "path": "improvements",
+          "type": "tree",
+          "writer": "importer",
+          "description": "Conclusions of a retired development campaign, kept as history; nothing writes here."
+        }
+      }
+    },
+    "optional": ["automation"]
+  },
+  "local": {
+    "nodes": {
+      "retirement-plans": {
+        "path": "retirement-plans",
+        "type": "tree",
+        "rebuild": "python skills/skill-smith/scripts/storage_contract.py plan",
+        "description": "The current reviewed retirement selection and plan; recreated from a fresh inventory."
+      }
+    }
+  }
+}

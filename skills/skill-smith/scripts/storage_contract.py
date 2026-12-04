@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Inspect companion storage and retire explicitly reviewed, inactive artifacts.
 
-The contract belongs to the source repository. This shared CLI never treats a
-private repository, a Git history, or an unknown path as permission to retain or
-delete it. Existing domain schemas remain authoritative.
+The declaration belongs to the source repository: layout.json (version 2) or, before migration,
+storage.contract.json (version 1). This shared CLI never treats a private repository, a Git
+history, or an unknown path as permission to retain or delete it. Under layout.json each node is
+an artifact; config, secrets and nodes marked `protect` are never retired, and branch and local
+nodes are outside the companion worktree this CLI inspects. Existing domain schemas remain
+authoritative.
 """
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -32,6 +36,31 @@ def _runtime():
 
 # Path ownership has one source of truth in fleet-guards.
 sc = _runtime().storage_contract()
+SKELETON = ("README.md", ".gitignore", ".gitattributes", ".companion", ".skill-config.json")
+
+
+def load_policy(repo):
+    """The validated declaration as a version 1 shaped contract; layout.json is translated node by node."""
+    repo = Path(repo)
+    if not (repo / "layout.json").is_file():
+        return sc.validate_contract(repo)
+    lay = _runtime().layout_module().compile_value(json.loads((repo / "layout.json").read_text(encoding="utf-8")))
+    rows = []
+    for address, node in lay.nodes.items():
+        if node.place != "companion" or not node.template or node.shape == "each" and node.children:
+            continue
+        pattern = re.sub(r"\{[a-z][a-z0-9_]*\}", "*", node.template)
+        if node.shape in ("tree", "each"):
+            pattern += "/**"
+        keep = node.protect or node.section in ("config", "secrets") or node.pinned
+        rows.append({"artifact_id": address, "path_pattern": pattern, "purpose": node.description or address,
+                     "retention_rule": {"class": "core" if keep else "rebuildable",
+                                        "rule": "protected by layout.json" if keep else "retire only by reviewed plan"}})
+    extra = list(SKELETON) + (["automation/tasks.local.json"] if "automation" in lay.optional else []) + (
+        ["notes/**"] if "notes" in lay.optional else [])
+    rows += [{"artifact_id": "skeleton:" + p, "path_pattern": p, "purpose": "companion skeleton",
+              "retention_rule": {"class": "core", "rule": "skeleton"}} for p in extra]
+    return {"schema_version": 1, "tool": lay.skill, "artifacts": rows, "source": "layout.json"}
 
 
 def resolve_companion(repo, companion=None):
@@ -40,7 +69,7 @@ def resolve_companion(repo, companion=None):
     Its PRIVATE publication is enforced by commit-time hooks, not here.
     """
     repo = sc.no_links(repo).resolve()
-    contract = sc.validate_contract(repo)
+    contract = load_policy(repo)
     combined = contract.get("layout", sc.SEPARATE) == sc.COMBINED
     if companion is None and combined:
         companion = repo
@@ -102,7 +131,7 @@ def inventory(root, selected=None, *, hash_files=False):
 
 
 def check_storage(repo, companion=None):
-    contract = sc.validate_contract(repo)
+    contract = load_policy(repo)
     root = resolve_companion(repo, companion)
     layout = contract.get("layout", sc.SEPARATE)
     data_roots = contract.get("data_roots", [])
@@ -243,7 +272,7 @@ def _native_request(root, rows, *, control_files=()):
 def create_plan(repo, companion, paths, reason, inactive_evidence):
     if not reason.strip() or not inactive_evidence.strip():
         raise ValueError("retirement needs a reviewed reason and evidence that writers/references are inactive")
-    contract = sc.validate_contract(repo)
+    contract = load_policy(repo)
     root = resolve_companion(repo, companion)
     clean = sorted(sc.relative_path(p) for p in paths)
     if any(character in path for path in clean for character in "[]"):
@@ -275,8 +304,9 @@ class RetirementApplyError(ValueError):
 
 
 def _control_files(repo):
-    """The source contract stays frozen while the native executor removes files."""
-    return [Path(repo) / sc.CONTRACT]
+    """The source declaration stays frozen while the native executor removes files."""
+    layout = Path(repo) / "layout.json"
+    return [layout if layout.is_file() else Path(repo) / sc.CONTRACT]
 
 
 def _control_snapshots(paths):
@@ -561,8 +591,9 @@ def main(argv=None):
         parser.error("--path and --paths-file are only valid for plan")
     try:
         if args.command == "validate":
-            contract = sc.validate_contract(args.repo)
-            result = {"ok": True, "tool": contract["tool"], "artifacts": len(contract["artifacts"])}
+            contract = load_policy(args.repo)
+            result = {"ok": True, "tool": contract["tool"], "artifacts": len(contract["artifacts"]),
+                      "source": contract.get("source", sc.CONTRACT)}
         elif args.command == "check":
             result = check_storage(args.repo, args.companion)
         elif args.command == "plan":

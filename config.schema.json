@@ -9,10 +9,10 @@
     "settings": {"$ref": "#/$defs/settings"}
   },
   "x-config": {
-    "schema_version": 1,
+    "schema_version": 2,
     "skill": "skill-smith",
     "discovery": {"env": "SKILL_SMITH_CONFIG", "sibling": "skill-smith-config"},
-    "documents": {"settings": {"artifact": "config-settings"}},
+    "documents": {"settings": {"node": "settings"}},
     "commands": {"cli": "skills/skill-smith/scripts/config_cli.py"}
   },
   "$defs": {

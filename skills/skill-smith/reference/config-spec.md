@@ -15,10 +15,11 @@ repository.
 | Home | Owns |
 |---|---|
 | `config.schema.json` | Type, default, requiredness, description and override of every value; how documents, assets and secrets are named |
-| `storage.contract.json` | Path pattern, producer, consumer, retention and recovery of every file, config files included |
+| `layout.json` | Where every companion file lives, with its description, writer and recovery, config files included ([companion-layout.md](companion-layout.md)) |
 | `skills/<name>/config/migrations.json` | Every version transition |
 
-The schema and the storage contract are joined only by artifact id.
+The schema and the layout are joined only by node address (`storage.contract.json` artifact ids in a
+repository that has not migrated).
 
 ## 1. The Schema
 
@@ -32,9 +33,11 @@ the entry skill's directory rather than the plugin name. A root-skill repository
 repository root) keeps the loader, CLI and `config/migrations.json` under `skills/<skill>/`. A worked example is skill-smith's own
 [config.schema.json](../../../config.schema.json).
 
-The schema never repeats a path: each document, asset and `artifact:` secret source names its
-storage row by id. A row whose `path_pattern` has one `*` is a **collection**: the `*` segment is the
-map key, and the root property is an `additionalProperties` map.
+The schema never repeats a path: each document and asset names its config node
+(`{"node": "settings"}`), and each stored secret source is `node:<address>#KEY`. A config node with
+an `entry` and exactly one parameter is a **collection**: the parameter is the map key, and the root
+property is an `additionalProperties` map. Unmigrated repositories name storage rows instead
+(`"artifact"`, `artifact:`); the loader reads both.
 
 ### 1.1 Authoring Subset
 
@@ -85,17 +88,16 @@ source checkout. `init` writes only to a root named by `--config-dir` or `<SKILL
 <skill>-config/
   .companion            resolver marker, written by init
   .skill-config.json    stamp: {"skill": "...", "schema_version": N, "release": "vX.Y.Z"}
-  config/...            declared documents and assets; overrides only
-  secrets/README.md     names and accepted sources, never values (when secrets are declared)
-  secrets/...           ignored unless a private repository deliberately tracks them
+  config/...            config nodes of layout.json: documents and assets; overrides only
+  secrets/...           secret nodes; `track: local` ones are ignored, `versioned` ones kept
   automation/tasks.local.json
-  data/                 DATA under the storage contract
+  data/                 the data nodes of layout.json
 ```
 
 ### 2.3 Secrets
 
 A secret is a name in `x-config.secrets` with ordered `sources`: `env:NAME` or
-`artifact:<artifact-id>[#KEY]` (KEY in a JSON or `.env` file). The first present source wins;
+`node:<address>[#KEY]` (KEY in a JSON or `.env` file; `artifact:<id>` before migration). The first present source wins;
 `cfg.secret(name)` is the only resolver, inside the run. The loader never runs a program; a launcher
 that needs a vault resolves the value and injects env. A field that selects among credentials is
 `x-scope: secret` and `$ref: "#/$defs/secret_ref"`, a pattern that admits only those two forms.
@@ -188,8 +190,9 @@ pending and declined; skill data named `profile.json` is never touched.
 
 `scripts/config_contract.py` checks `x-config` against the descriptor, the root against the
 2020-12 metaschema, the keyword subset, every leaf's scope, description and default-or-required,
-always-active groups in `required`, unique overrides and none under collections, a storage row per
-document, asset and `artifact:` source with matching collection shape, existing `checks` paths, and
+always-active groups in `required`, unique overrides and none under collections, a config or
+secrets node per document, asset and stored secret source with matching collection shape, existing
+`checks` paths, and
 contiguous migrations ending at `schema_version`. `scripts/check_config_conformance.py <repo>`
 reports schema valid, loader current, CONFIG.md current, migrations contiguous and applicability
 (N/A for a recorded `none` with no reader; a discrepancy for readers without a schema; `legacy` while
@@ -205,7 +208,7 @@ re-renders the Version and Config Schema badges.
    callers. A setting enters the schema only in the change that makes code read it.
 2. Move defaults into the schema (never destinations or identities), wire the loader, set argparse
    to `SUPPRESS`, declare every env var, and move every skill write of a config value into DATA.
-3. Write `migrations.json` and its module; change storage rows and task argv in the same release.
+3. Write `migrations.json` and its module; change `layout.json` nodes and task argv in the same release.
 4. Run `render_docs.py`, then release with `bump_version.py`.
 5. Rehearse on a private clone with `--config-dir`: `migrate`, `migrate --apply`, commit, `doctor`,
    one real run.

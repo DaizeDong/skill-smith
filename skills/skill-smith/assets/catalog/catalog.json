@@ -15,7 +15,7 @@
     {"path": "config.schema.json", "kind": "fact", "ask": {"id": "configuration", "question": "Which settings, assets and secrets does code read now? An object in the field template (scaffold_skill.py --questions), a short reason when settings are planned, or false."}},
     {"path": "skills/*/config/migrations.json", "kind": "fact", "watch": ["config.schema.json"]},
     {"path": "skills/*/config/migrations/", "kind": "fact"},
-    {"path": "storage.contract.json", "kind": "fact", "ask": {"id": "runtime_output", "question": "Does a real run write output that must be kept?"}},
+    {"path": "layout.json", "kind": "fact", "ask": {"id": "runtime_output", "question": "Does a real run keep anything?"}},
     {"path": "*.example", "kind": "fact"},
     {"path": "automation/tasks.json", "kind": "fact", "ask": {"id": "schedule", "question": "Does it run on a schedule or keep a resident process?"}},
     {"paths": ["pyproject.toml", "requirements.txt", "package.json"], "kind": "fact"},
@@ -37,8 +37,8 @@
      "ask": {"id": "roadmap", "why": "committed public work", "question": "List committed public work a user would wait for, each with intent and done check (empty if none)."}},
     {"path": "DATA.md", "kind": "optional", "pair": "selectable",
      "ask": {"id": "companion_setup", "why": "companion needs user setup", "question": "Must users initialize, relocate or inspect the companion, or does retention matter?"},
-     "until": "the first writer and its storage contract exist",
-     "watch": ["storage.contract.json"]},
+     "until": "the first writer and its layout.json node exist",
+     "watch": ["layout.json"]},
     {"path": "docs/setup.md", "kind": "optional", "pair": "selectable",
      "ask": {"id": "external_accounts", "why": "setup needs external accounts", "question": "Does setup need external accounts or several manual steps?"},
      "until": "setup has been exercised once in a real run"},
@@ -68,7 +68,7 @@
     {"path": ".companion", "kind": "companion"},
     {"path": ".skill-config.json", "kind": "companion"},
     {"path": "config/", "kind": "companion"},
-    {"path": "secrets/README.md", "kind": "companion"}
+    {"path": "secrets/", "kind": "companion"}, {"path": "data/", "kind": "companion"}
   ],
   "languages": {
     "en": {"name": "English", "suffix": ""},

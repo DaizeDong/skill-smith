@@ -1,9 +1,6 @@
 {
   "transitions": [
-    {
-      "from": 0, "to": 1, "kind": "identity",
-      "summary": "Adopt config.schema.json; the fleet check reads settings /fleet instead of built-in paths, and the provenance mark follows settings /attribution/repos",
-      "legacy_markers": ["data/fleet-check-status.json"]
-    }
+    {"from": 0, "to": 1, "kind": "identity", "summary": "Adopt config.schema.json; the fleet check reads settings /fleet instead of built-in paths, and the provenance mark follows settings /attribution/repos", "legacy_markers": ["data/fleet-check-status.json"]},
+    {"from": 1, "to": 2, "kind": "layout", "layout": "v2.json", "summary": "Adopt layout.json: the companion follows one tree with a description on every node; superseded fleet reports move from imports/ into data/audits/, and the retirement transaction moves to the machine-local root", "data_moves": [{"from": "imports/legacy-fleet-status-20261006/fleet-check-status.json", "to": "data/audits/2026-10-06-superseded-fleet-status/fleet-check-status.json"}, {"from": "imports/legacy-migrated-20260820/fleet-check-status.json", "to": "data/audits/2026-08-20-superseded-fleet-status/fleet-check-status.json"}], "data_deletes": ["data/.gitkeep"]}
   ]
 }

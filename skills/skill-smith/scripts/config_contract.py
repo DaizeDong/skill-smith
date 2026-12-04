@@ -3,8 +3,9 @@
 problems(root) returns a list of findings, empty when the schema holds: x-config against
 assets/config/descriptor.schema.json, the root against the 2020-12 metaschema, the authoring
 keyword subset, scope plus description plus default-or-required on every leaf, always-active groups
-in `required`, unique override destinations and none under collections or arrays, a storage row for
-every document, asset and `artifact:` secret source with a matching collection shape, existing
+in `required`, unique override destinations and none under collections or arrays, a layout node
+(or, before migration, a storage row) for every document, asset and stored secret source with a
+matching collection shape, existing
 `checks` paths, and migrations.json contiguous from 0 to schema_version. It reports; it never blocks.
 """
 import importlib.util
@@ -98,37 +99,48 @@ def _leaves(skill, out):
 
 
 def _rows(skill, out):
-    x = skill.x
+    """Each document, asset and stored secret names a node (layout.json) or storage row that exists."""
+    x, word = skill.x, "node" if skill.layout else "storage row"
+
+    def row(ref, what, section):
+        found = skill.rows.get(ref)
+        if found is None:
+            out.append("%s: no %s %s" % (what, word, ref))
+        elif skill.layout and found.get("section") != section:
+            out.append("%s: node %s is not in companion %s" % (what, ref, section))
+        return found
+
     for doc, spec in x.get("documents", {}).items():
-        row = skill.rows.get(spec["artifact"])
-        if row is None:
-            out.append("document %s: no storage row %s" % (doc, spec["artifact"]))
+        found = row(skill.ref_of(spec), "document %s" % doc, "config")
+        if found is None:
             continue
         node = skill.resolve(skill.schema.get("properties", {}).get(doc, {}))
         if not node:
             out.append("document %s: no root property" % doc)
             continue
-        collection = "*" in row["path_pattern"]
+        pattern = found["path_pattern"]
+        collection = "*" in pattern
         is_map = node.get("type") == "object" and isinstance(node.get("additionalProperties"), dict) \
             and "properties" not in node
-        if row["path_pattern"].count("*") > 1 or "**" in row["path_pattern"]:
-            out.append("document %s: a collection row has exactly one *" % doc)
+        if pattern.count("*") > 1 or "**" in pattern:
+            out.append("document %s: a collection has exactly one parameter, its map key" % doc)
         if collection != is_map:
-            out.append("document %s: row %s and the root property disagree on collection shape" % (doc, row["path_pattern"]))
+            out.append("document %s: %s and the root property disagree on collection shape" % (doc, pattern))
     for name in skill.schema.get("properties", {}):
         if name not in x.get("documents", {}):
             out.append("root property %s is not a declared document" % name)
     for aid, spec in x.get("assets", {}).items():
-        if spec["artifact"] not in skill.rows:
-            out.append("asset %s: no storage row %s" % (aid, spec["artifact"]))
+        row(skill.ref_of(spec), "asset %s" % aid, "config")
     for name, spec in x.get("secrets", {}).items():
         for source in spec["sources"]:
-            if source.startswith("artifact:"):
-                artifact = source[len("artifact:"):].split("#")[0]
-                if artifact not in skill.rows:
-                    out.append("secret %s: no storage row %s" % (name, artifact))
-                elif "*" in skill.rows[artifact]["path_pattern"]:
-                    out.append("secret %s: the storage row %s names one file, not a pattern" % (name, artifact))
+            ref = skill.source_ref(source)
+            if ref is None:
+                continue
+            if skill.layout and source.startswith("artifact:"):
+                out.append("secret %s: use node:%s under layout.json" % (name, ref[0]))
+            found = row(ref[0], "secret %s" % name, "secrets")
+            if found is not None and "*" in found["path_pattern"]:
+                out.append("secret %s: %s names one file, not a pattern" % (name, ref[0]))
 
 
 def _migrations(skill, root, out):
@@ -141,8 +153,12 @@ def _migrations(skill, root, out):
         if t.get("from") != expected or t.get("to") != expected + 1:
             out.append("migrations.json: transitions must be contiguous from 0 (found %s->%s)" % (t.get("from"), t.get("to")))
             return
-        if t.get("kind") not in ("identity", "transform") or not str(t.get("summary", "")).strip():
-            out.append("migrations.json %d->%d: kind identity or transform, with a summary" % (t["from"], t["to"]))
+        if t.get("kind") not in ("identity", "transform", "layout") or not str(t.get("summary", "")).strip():
+            out.append("migrations.json %d->%d: kind identity, transform or layout, with a summary" % (t["from"], t["to"]))
+        if t.get("kind") == "layout" and not os.path.isfile(
+                os.path.join(root, skill.skill_dir, "config", "layouts", str(t.get("layout")))):
+            out.append("migrations.json %d->%d: a layout transition names its frozen target layouts/<file>"
+                       % (t["from"], t["to"]))
         if t.get("module") and not os.path.isfile(os.path.join(root, skill.skill_dir, "config", "migrations", t["module"])):
             out.append("migrations.json %d->%d: module %s is missing" % (t["from"], t["to"], t["module"]))
         if t.get("kind") == "transform" and not t.get("module") and not t.get("default_changes"):
@@ -210,7 +226,7 @@ def problems(root):
     except Exception as exc:  # noqa: BLE001  report what could not be read
         return out + ["declarations unreadable: %s %s" % (type(exc).__name__, exc)]
     _rows(skill, out)
-    if not any("no storage row" in p or "no root property" in p for p in out):
+    if not any("no storage row" in p or "no node" in p or "no root property" in p for p in out):
         _leaves(skill, out)
     _migrations(skill, root, out)
     return out

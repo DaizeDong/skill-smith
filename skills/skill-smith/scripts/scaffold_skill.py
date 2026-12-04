@@ -9,8 +9,11 @@ language is not English it also writes the creator-language README (README_CN.md
 profile's answers: an optional document whose content exists now is written and recorded under
 `selected` in .skill-profile.json; one whose input is still missing is recorded under `pending` with
 its `until` condition. A `configuration` object (the settings code reads now) writes
-config.schema.json, migrations.json, the storage rows, the vendored loader and CLI, CONFIG.md and
-synthetic example fixtures; a short reason records the decision as pending, and false records none.
+config.schema.json, migrations.json, the config nodes of layout.json, the vendored loader and CLI,
+CONFIG.md and synthetic example fixtures; a short reason records the decision as pending, and false
+records none. A `storage` object (the nodes the account of operations needs, designed top-down:
+reference/companion-layout.md section 3) adds data, branch and local nodes and optional skeleton
+parts to layout.json. A skill that keeps nothing gets no layout.json and no companion.
 Other fact-driven artifacts are listed, not written: they come with the change that makes their
 fact true. Stops when the profile states no real tradeoff or the configuration is malformed.
 
@@ -33,7 +36,9 @@ answers.json is transient; only the selection is stored:
                                  "secrets": {"<name>": {"description": "...", "env": "<SKILL>_<NAME>",
                                                         "key": "<KEY>"}},
                                  "env": {"<NAME>": {"type": "string", "description": "..."}},
-                                 "defs": {}, "checks": []}}}
+                                 "defs": {}, "checks": []},
+               "storage": {"data": {"<address>": {"path": "...", "description": "..."}},
+                           "branches": {}, "local": {}, "optional": ["automation"]}}}
 
 Requires PyYAML to validate the generated frontmatter and jsonschema>=4.17 for a configuration.
 """
@@ -182,7 +187,7 @@ them as they are.
 
 Examples and test inputs are synthetic only (`user1@example.com`, `AcmeCorp`, ZIP `10001`). Never
 add a real record, address, account or log. Real runtime output lives outside this repository, in
-private storage described in `storage.contract.json` when the skill has one.
+private storage described in `layout.json` when the skill has one.
 
 ## Releases
 
@@ -250,94 +255,118 @@ def emit_guards(root, force, name, date):
     write(os.path.join(root, ".dataclass.json"), json.dumps(dataclass, indent=2) + "\n", force)
 
 
-def row(artifact_id, path, purpose, schema, producer, consumer, restore, cls="core", rule=None):
-    return {"artifact_id": artifact_id, "path_pattern": path, "purpose": purpose, "schema": schema,
-            "producer": producer, "consumer_or_final_deliverable": consumer, "rebuild_or_restore": restore,
-            "retention_rule": {"class": cls, "rule": rule or "Keep while the skill reads it."}}
+COLLECTION_KEY = "[a-z0-9][a-z0-9_-]*"
 
 
 def config_schema(name, spec):
-    """(config.schema.json, storage rows) from the `configuration` answer, or raise ValueError."""
+    """(config.schema.json, config nodes, secret nodes) from the `configuration` answer, or raise ValueError."""
     stem = name.upper().replace("-", "_")
     cli = "skills/%s/scripts/config_cli.py" % name
-    loader = "skills/%s/scripts/skill_config.py" % name
     docs = spec.get("documents") or {}
     if not isinstance(docs, dict) or not docs:
         raise ValueError("configuration.documents must name at least one document the code reads now")
-    defs, props, required, documents, rows = dict(spec.get("defs") or {}), {}, [], {}, []
+    defs, props, required, documents, nodes, secret_nodes = dict(spec.get("defs") or {}), {}, [], {}, {}, {}
     for doc, body in docs.items():
         if not re.fullmatch(r"[a-z][a-z0-9_]*", doc):
             raise ValueError("document %r: use lower_snake_case" % doc)
-        artifact = "config-" + doc.replace("_", "-")
-        documents[doc] = {"artifact": artifact}
+        address = doc.replace("_", "-")
+        documents[doc] = {"node": address}
         if body.get("collection"):
             item = dict(body.get("item") or {})
             defs[doc] = dict({"type": "object", "additionalProperties": False}, **item)
             props[doc] = {"type": "object", "additionalProperties": {"$ref": "#/$defs/%s" % doc}}
-            path = "config/%s/*.json" % doc
-            purpose = "One %s item per file, keyed by the file name: owner-written overrides." % doc
+            nodes[address] = {"path": address, "entry": "{key}.json", "params": {"key": COLLECTION_KEY},
+                              "format": "json",
+                              "description": "One %s item per file, keyed by the file name; owner-written overrides." % doc}
         else:
             defs[doc] = dict({"type": "object", "additionalProperties": False}, **body)
             props[doc] = {"$ref": "#/$defs/%s" % doc}
             required.append(doc)
-            path = "config/%s.json" % doc
-            purpose = "Owner-written %s overrides; absent keys take their schema defaults." % doc
-        rows.append(row(artifact, path, purpose, "config.schema.json#/$defs/%s" % doc,
-                        "The owner through %s set, unset, init and migrate" % cli, loader,
-                        "Restore from the PRIVATE companion history; absent, every default applies."))
+            nodes[address] = {"path": "%s.json" % address, "format": "json",
+                              "description": "Owner-written %s overrides; absent keys take their schema defaults." % doc}
     x = {"schema_version": 1, "skill": name, "discovery": {"env": stem + "_CONFIG", "sibling": name + "-config"},
          "documents": documents}
     assets = {}
     for aid, a in (spec.get("assets") or {}).items():
-        artifact = "config-" + aid.replace("_", "-")
-        assets[aid] = {"artifact": artifact, "format": a["format"], "required": bool(a["required"]),
+        address = aid.replace("_", "-")
+        if address in nodes:
+            raise ValueError("asset %r collides with a document address" % aid)
+        assets[aid] = {"node": address, "format": a["format"], "required": bool(a["required"]),
                        "description": a["description"]}
-        rows.append(row(artifact, a["file"], a["description"], "%s, read whole by cfg.asset" % a["format"],
-                        "The owner, by editing the file", loader, "Restore from the PRIVATE companion history."))
+        path = a["file"][len("config/"):] if a["file"].startswith("config/") else a["file"]
+        nodes[address] = {"path": path, "format": a["format"], "description": a["description"]}
     if assets:
         x["assets"] = assets
     secrets = {}
     for sname, sec in (spec.get("secrets") or {}).items():
         sources = ["env:%s" % (sec.get("env") or "%s_%s" % (stem, sname.upper()))]
         if sec.get("key"):
-            sources.append("artifact:config-secrets#%s" % sec["key"])
+            sources.append("node:secrets-env#%s" % sec["key"])
         secrets[sname] = {"sources": sources, "description": sec["description"]}
     if secrets:
         x["secrets"] = secrets
-        rows.append(row("secrets-readme", "secrets/README.md", "Secret names and accepted sources; never values.",
-                        "Markdown generated by config_cli.py init", cli, "The owner reading where each secret comes from",
-                        "Regenerate with config_cli.py init on an empty companion, or restore from history."))
         if any(sec.get("key") for sec in (spec.get("secrets") or {}).values()):
-            rows.append(row("config-secrets", "secrets/secrets.env", "Secret values as KEY=value lines.",
-                            "UTF-8 .env lines", "The owner, by editing the file",
-                            "%s cfg.secret()" % loader, "Reissue the credentials; ignored by default, tracked only by choice.",
-                            rule="Keep while a declared secret reads it; rotate by replacing the value."))
+            secret_nodes["secrets-env"] = {"path": "secrets.env", "format": "lines", "writer": "owner",
+                                           "track": "local", "recovery": "provision",
+                                           "description": "Secret values as KEY=value lines; ignored unless the owner chooses to version them."}
     if spec.get("env"):
         x["env"] = spec["env"]
     if spec.get("checks"):
         x["checks"] = list(spec["checks"])
     x["commands"] = {"cli": cli}
-    rows += [
-        row("companion-marker", ".companion", "Resolver identity of the companion.", "One line: the skill name",
-            "%s init" % cli, "fleet_guards.runtime.companion_resolver", "Regenerate with the skill name."),
-        row("config-stamp", ".skill-config.json", "The skill, schema version and release the configuration follows.",
-            "JSON object: skill, integer schema_version, release", "%s init and migrate --apply" % cli,
-            loader, "Restore from the PRIVATE companion history."),
-        row("companion-readme", "README.md", "Generated configuration, layout and privacy note.",
-            "Generated Markdown: configuration, layout and privacy note",
-            "The companion README generator, run from the main repository",
-            "The owner restoring or inspecting the companion", "Regenerate with the companion README generator."),
-        row("companion-ignore", ".gitignore", "Keep transient files and unchosen secrets out of history.",
-            "Git ignore syntax", "%s init" % cli, "git", "Regenerate with init on an empty companion."),
-        row("data-placeholder", "data/.gitkeep", "Keep the data root while no DATA exists.", "Empty file",
-            "%s init" % cli, "git", "Recreate an empty file.", cls="rebuildable",
-            rule="Retire once a declared DATA file keeps the directory."),
-    ]
     schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "urn:skill-config:%s" % name,
               "title": "%s Configuration" % title_case(name.replace("-", " ")), "type": "object",
               "additionalProperties": False, "required": required, "properties": props, "x-config": x,
               "$defs": defs}
-    return schema, rows
+    return schema, nodes, secret_nodes
+
+
+def layout_value(name, config_nodes, secret_nodes, storage):
+    """layout.json from the config nodes and the `storage` answer; None when the skill keeps nothing."""
+    storage = storage if isinstance(storage, dict) else {}
+    data = dict(storage.get("data") or {})
+    if not (config_nodes or secret_nodes or data or storage.get("branches") or storage.get("local")):
+        return None
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "companion",
+                           "layout.skeleton.json"), encoding="utf-8") as f:
+        value = json.load(f)
+    value["skill"] = name
+    value["companion"]["config"]["nodes"] = config_nodes
+    value["companion"]["secrets"]["nodes"] = secret_nodes
+    value["companion"]["data"]["nodes"] = data
+    value["companion"]["optional"] = list(storage.get("optional") or [])
+    value["branches"] = dict(storage.get("branches") or {})
+    value["local"]["nodes"] = dict(storage.get("local") or {})
+    for section in ("config", "secrets", "data"):
+        if not value["companion"][section]["nodes"]:
+            del value["companion"][section]
+    if not value["companion"]["optional"]:
+        del value["companion"]["optional"]
+    for key in ("branches", "local"):
+        if not (value[key] if key == "branches" else value[key]["nodes"]):
+            del value[key]
+    return value
+
+
+def check_layout(value):
+    """Problems compiling a layout value (fleet_guards required)."""
+    try:
+        from fleet_guards.runtime import layout_module
+    except ImportError:
+        return ['fleet_guards is not importable; run: pip install -e "$(git config --get fleet.guards)"']
+    try:
+        layout_module().compile_value(value)
+    except ValueError as exc:
+        return ["layout.json: %s" % exc]
+    return []
+
+
+def emit_layout(root, value, force):
+    write(os.path.join(root, "layout.json"), json.dumps(value, indent=2, ensure_ascii=False) + "\n", force)
+    with open(os.path.join(root, ".dataclass.json"), encoding="utf-8") as f:
+        dataclass = json.load(f)
+    dataclass["data"] = sorted(set(dataclass["data"]) | {"config/", "secrets/", "data/"})
+    write(os.path.join(root, ".dataclass.json"), json.dumps(dataclass, indent=2) + "\n", True)
 
 
 def emit_config(root, name, spec, force):
@@ -346,18 +375,10 @@ def emit_config(root, name, spec, force):
     import shutil
     import tempfile
     import config_contract
-    schema, rows = config_schema(name, spec)
+    schema, _nodes, _secrets = config_schema(name, spec)
     skill = "skills/%s" % name
-    contract_path = os.path.join(root, "storage.contract.json")
-    contract = {"schema_version": 1, "tool": name, "max_bytes": 64 * 1024 * 1024, "artifacts": []}
-    if os.path.isfile(contract_path):
-        with open(contract_path, encoding="utf-8") as f:
-            contract = json.load(f)
-    ids = {r["artifact_id"] for r in rows}
-    contract["artifacts"] = [a for a in contract["artifacts"] if a["artifact_id"] not in ids] + rows
     migrations = {"transitions": [{"from": 0, "to": 1, "kind": "identity", "summary": "Adopt config.schema.json"}]}
-    files = [("storage.contract.json", json.dumps(contract, indent=2, ensure_ascii=False) + "\n", True),
-             ("config.schema.json", json.dumps(schema, indent=2, ensure_ascii=False) + "\n", force),
+    files = [("config.schema.json", json.dumps(schema, indent=2, ensure_ascii=False) + "\n", force),
              (skill + "/config/migrations.json", json.dumps(migrations, indent=2) + "\n", force)]
     files += [(skill + "/scripts/" + script, _read_asset(script), True)
               for script in ("skill_config.py", "config_cli.py")]
@@ -365,7 +386,8 @@ def emit_config(root, name, spec, force):
               ("requirements.txt", "jsonschema>=4.17\n", force)]
     staging = tempfile.mkdtemp(prefix="scaffold-config-")
     try:
-        for rel, body, overwrite in files + [(".claude-plugin/plugin.json", None, False)]:
+        for rel, body, overwrite in files + [(".claude-plugin/plugin.json", None, False), ("layout.json", None, False),
+                                             (skill + "/SKILL.md", None, False)]:
             here = os.path.join(root, *rel.split("/"))
             there = os.path.join(staging, *rel.split("/"))
             os.makedirs(os.path.dirname(there), exist_ok=True)
@@ -387,7 +409,6 @@ def emit_config(root, name, spec, force):
     examples = fixtures.config_examples(root, root)
     with open(os.path.join(root, ".dataclass.json"), encoding="utf-8") as f:
         dataclass = json.load(f)
-    dataclass["data"] = sorted(set(dataclass["data"]) | {"config/", "secrets/"})
     dataclass["fixture"] = sorted(set(dataclass["fixture"]) | set(examples))
     write(os.path.join(root, ".dataclass.json"), json.dumps(dataclass, indent=2) + "\n", True)
     for name_ in examples:
@@ -477,6 +498,17 @@ def print_questions():
         print("  %-12s %s%s" % (key, "required; " if key in leaf["required"] else "",
                                 spec.get("description") or "one of " + ", ".join(spec.get("enum", []))))
     print("  A group is an object with properties; add \"x-optional\": true for a capability that is off while absent.")
+    print("\nStorage account (answers \"storage\"; reference/companion-layout.md section 3). From SKILL.md, list each")
+    print("operation the skill promises, then for each answer:")
+    for q in ("What must survive a restart, and who writes and reads it?",
+              "What can it be rebuilt from (a rebuild command), or must it be preserved?",
+              "What happens when two machines run it (a {machine} lane, or one writer)?",
+              "Is it a sole copy of an observation, user content or evidence (data), or losable (local)?",
+              "Must it never roll back (an orphan branch)?",
+              "Which inputs does the skill read but never write (writer owner or importer)?"):
+        print("  - " + q)
+    print("Then derive the smallest tree named by domain; each node answers a line of the account. A skill that")
+    print("keeps nothing gets no layout.json and no companion.")
     return 0
 
 
@@ -558,12 +590,27 @@ def main():
     if yaml.safe_load(skill_text[4:].split("\n---\n", 1)[0]) != {"name": name, "description": description}:
         raise SystemExit("Generated skill frontmatter did not preserve its metadata")
     configuration = answers.get("configuration")
+    config_nodes, secret_nodes = {}, {}
     if isinstance(configuration, dict):
         try:
-            config_schema(name, configuration)
+            _schema, config_nodes, secret_nodes = config_schema(name, configuration)
         except (ValueError, KeyError, TypeError) as exc:
             print("STOP: the configuration answer is malformed: %s" % exc)
             return 2
+    layout = layout_value(name, config_nodes, secret_nodes, answers.get("storage"))
+    if layout is not None:
+        problems = check_layout(layout)
+        if problems:
+            print("STOP: the storage answer does not compile:")
+            for problem in problems:
+                print("  " + problem)
+            return 2
+        if set(layout) & {"branches", "local"} or "data" in layout["companion"]:
+            skill_text += ("\nReach companion files by address from [layout.json](../../layout.json), never by a "
+                           "path literal: `fleet_guards.runtime.layout(source_root=REPO)` gives `read_path`, "
+                           "`write_path` and `entries`; a launcher runs `python -m fleet_guards.layout_cli path "
+                           "<repo> <address>`.\n")
+    if isinstance(configuration, dict):
         skill_text += ("\nRead [CONFIG.md](../../CONFIG.md) before setting up, checking or migrating "
                        "configuration.\n")
     elif isinstance(configuration, str) and configuration.strip():
@@ -611,6 +658,8 @@ def main():
     write(os.path.join(root, ".claude-plugin", "plugin.json"),
           json.dumps(plugin, indent=2, ensure_ascii=False) + "\n", a.force)
     write(os.path.join(root, "skills", name, "SKILL.md"), skill_text, a.force)
+    if layout is not None:
+        emit_layout(root, layout, a.force)
     if isinstance(configuration, dict):
         problems = emit_config(root, name, configuration, a.force)
         if problems:

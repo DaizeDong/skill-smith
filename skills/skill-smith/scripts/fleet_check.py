@@ -840,15 +840,6 @@ def check_budget(skills_dir, code_root, timeout, listing=None, capacity=None):
     return c
 
 
-def companion_resolver(source_root):
-    try:
-        from fleet_guards.runtime import companion_resolver as bind
-    except ImportError as exc:
-        raise ImportError(
-            'fleet_guards is not installed; run: pip install -e "$(git config --get fleet.guards)"') from exc
-    return bind(source_root=os.path.abspath(source_root))
-
-
 # --- check 6: is the authority green? --------------------------------------------------------------
 GREEN = ("success",)
 RED = ("failure", "timed_out", "cancelled", "startup_failure", "action_required")
@@ -1243,23 +1234,27 @@ def reject_output_aliases(path):
     return str(absolute)
 
 
-def default_data_path(name):
-    """Resolve a real-run destination through the fleet_guards companion resolver."""
-    repo = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
-    directory = companion_resolver(repo).resolve_data_dir("skill-smith")
-    if directory is None:
+def default_status_path(write=False):
+    """The fleet-status node of layout.json in the private companion; no DATA fallback."""
+    try:
+        from fleet_guards.runtime import layout
+    except ImportError as exc:
+        raise ImportError(
+            'fleet_guards is not installed; run: pip install -e "$(git config --get fleet.guards)"') from exc
+    lay = layout(source_root=os.path.realpath(os.path.join(HERE, "..", "..", "..")))
+    if lay.companion_root(required=False) is None:
         raise ValueError("Initialize the private skill-smith companion or set SKILL_SMITH_CONFIG; no DATA fallback")
-    return os.path.join(directory, name)
+    return str(lay.write_path("fleet-status") if write else lay.path("fleet-status"))
 
 
-def resolve_status_path(path, *, default_name="fleet-check-status.json", directory=False, source_root=None):
+def resolve_status_path(path, *, directory=False, source_root=None):
     """Check a DATA destination once, before writing: inside a versioned companion, outside the tool repo.
 
     The companion is the nearest Git worktree above the destination. Its PRIVATE publication is
     enforced by commit-time hooks, not here.
     """
     repo = os.path.realpath(source_root or os.path.join(HERE, "..", "..", ".."))
-    path = reject_output_aliases(default_data_path(default_name) if path is None else path)
+    path = reject_output_aliases(default_status_path(write=True) if path is None else path)
     if os.path.exists(path) and os.path.isdir(path) != directory:
         raise ValueError("DATA destination has the wrong file/directory type")
     try:
@@ -1338,7 +1333,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.print_status_path:
         try:
-            print(default_data_path("fleet-check-status.json"))
+            print(default_status_path())
             return 0
         except (OSError, ValueError, RuntimeError, ImportError) as error:
             print("status path lookup rejected: %s" % error, file=sys.stderr)

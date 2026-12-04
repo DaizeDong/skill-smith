@@ -11,7 +11,7 @@ skill needs, one real use as acceptance.
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v3.2.0](https://img.shields.io/badge/Version-v3.2.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 <!-- /generated:badges -->
 
 ## What It Is
@@ -65,8 +65,7 @@ see [python-api.md](skills/skill-smith/reference/python-api.md).
   that use.
 - The library budget check reflects the current host listing only.
 - Real runs write only to a PRIVATE `skill-smith-config` companion, laid out by
-  [storage.contract.json](storage.contract.json); without it, writers fail and the fleet check
-  exits 75.
+  [layout.json](layout.json); without it, writers fail and the fleet check exits 75.
 
 ## Documentation
 

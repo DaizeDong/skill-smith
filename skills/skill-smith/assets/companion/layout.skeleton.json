@@ -1,0 +1,12 @@
+{
+  "layout_version": 2,
+  "skill": "<skill>",
+  "companion": {
+    "config": {"nodes": {}},
+    "secrets": {"nodes": {}},
+    "data": {"nodes": {}},
+    "optional": []
+  },
+  "branches": {},
+  "local": {"nodes": {}}
+}

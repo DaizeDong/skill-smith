@@ -1,6 +1,6 @@
 # Configuration
 
-Everything skill-smith reads from its private companion. The schema is [config.schema.json](config.schema.json); the blocks below are generated from it, the storage contract and the migrations, and the prose around them covers workflows.
+Everything skill-smith reads from its private companion. The schema is [config.schema.json](config.schema.json); the blocks below are generated from it, the companion layout and the migrations, and the prose around them covers workflows.
 
 To upgrade a companion after a release, run `python skills/skill-smith/scripts/config_cli.py migrate`, read the plan, then rerun it with `--apply` and commit in the companion.
 
@@ -74,4 +74,5 @@ No runtime variables beyond the field overrides above.
 
 <!-- generated:config-versions -->
 - Schema 1 (identity): Adopt config.schema.json; the fleet check reads settings /fleet instead of built-in paths, and the provenance mark follows settings /attribution/repos.
+- Schema 2 (layout): Adopt layout.json: the companion follows one tree with a description on every node; superseded fleet reports move from imports/ into data/audits/, and the retirement transaction moves to the machine-local root.
 <!-- /generated:config-versions -->

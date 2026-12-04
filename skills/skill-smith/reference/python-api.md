@@ -76,7 +76,7 @@ reference. Missing or unreadable declared paths are reported as unavailable.
 indicates partial coverage, and exit 2 indicates an unreadable request. Consumers
 must inspect the coverage fields. The catalog has no output or cache directory.
 Captured inventories, private policies and raw observations belong in verified
-PRIVATE versioned storage governed by the caller's storage contract.
+PRIVATE versioned storage governed by the caller's `layout.json` (or storage contract).
 
 An explicit `runtime_discovery_policy.max_age_seconds` checks each supplied
 observation's timestamp. Refreshing the envelope does not refresh old evidence.

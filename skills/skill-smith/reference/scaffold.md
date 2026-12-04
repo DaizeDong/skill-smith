@@ -64,8 +64,8 @@ It writes:
   others), recorded under `pending` with their `until` condition. The change that produces that
   event writes the document and moves the entry.
 - **Configuration:** a `configuration` object adds `config.schema.json` (checked before anything
-  else is written), `skills/<name>/config/migrations.json` (identity 0 to 1), the storage rows, the
-  vendored `skill_config.py` and `config_cli.py`, `tools/make_fixtures.py` with its synthetic
+  else is written), `skills/<name>/config/migrations.json` (identity 0 to 1), the config nodes of
+  `layout.json`, the vendored `skill_config.py` and `config_cli.py`, `tools/make_fixtures.py` with its synthetic
   `<file>.example` fixtures, `requirements.txt`, CONFIG.md and the README configuration section
   ([config-spec.md](config-spec.md); report with `python scripts/check_config_conformance.py <repo>`).
 - **Generated blocks:** both READMEs get the badge, install and docs blocks and the switcher
@@ -73,6 +73,11 @@ It writes:
 - **Provenance:** only when skill-smith's settings `/attribution/repos` names `<owner>/<name>`
   (owner DaizeDong): CITATION.cff and the provenance block. Otherwise the scaffold prints how to add
   it. Any other owner gets no CITATION.cff, badge or mention of skill-smith or DaizeDong.
+
+- **Storage:** a `storage` object (data, branch and local nodes and the optional skeleton parts,
+  designed from the account `--questions` prints; [companion-layout.md](companion-layout.md) section
+  3) completes `layout.json` and adds the address-usage line to SKILL.md. A skill that keeps nothing
+  gets no `layout.json` and no companion.
 
 Other fact-driven artifacts (task declarations, integrations, `reference/sources.md`, fixtures) are
 listed and written later, in the change that makes their fact true.

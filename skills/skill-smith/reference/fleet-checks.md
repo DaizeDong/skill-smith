@@ -12,7 +12,7 @@ Its inputs are settings `/fleet` in the companion ([CONFIG.md](../../../CONFIG.m
 `--code-root` and `--skills-dir` override them for one run. Without the group, or with any
 configuration error, it exits 75 and writes nothing.
 
-The report is DATA. It is written through the shared companion resolver, inside a versioned
+The report is DATA: the `fleet-status` node of `layout.json`, written through `fleet_guards.runtime.layout`, inside a versioned
 companion and outside the tool repository; the companion's `.githooks` shims enforce PRIVATE
 publication at commit time. `--no-status` prints to the console only. `--offline` reports remote rows
 as unobserved, never as passed. Quote the full verdict with its coverage fraction.
