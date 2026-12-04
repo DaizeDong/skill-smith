@@ -468,6 +468,10 @@ def cmd_migrate(skill, args):
     for rel in shown_paths(skill, p["writes"]):
         out("  write  %s" % rel)
     out("  write  %s (stamp, schema %d)" % (sc.STAMP, skill.version))
+    if skill.layout:
+        out("  write  .gitignore (from layout.json, before anything moves)")
+        if not (root / sc.MARKER).exists():
+            out("  write  %s" % sc.MARKER)
     for rel in shown_paths(skill, p["removes"]):
         out("  remove %s" % rel)
     for m in p["moves"]:
