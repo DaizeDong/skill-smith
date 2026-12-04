@@ -56,7 +56,7 @@ def read(path):
 
 
 def git(root, *args, check=True):
-    p = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    p = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and p.returncode:
         raise SystemExit("git %s failed: %s" % (" ".join(args), (p.stderr or p.stdout).strip()))
     return p.stdout.strip()
