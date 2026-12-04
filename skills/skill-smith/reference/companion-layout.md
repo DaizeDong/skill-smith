@@ -193,6 +193,18 @@ destination exists and whose source is gone is already done, so an interrupted a
 destination beside its source stops. Regenerate the README, review `git diff --cached`, and commit
 through the companion's hooks (never `--no-verify`).
 
+A clone omits untracked and ignored files, so each machine keeps its own workspace in
+`<companion>/.git/skill-migrate/v<from>-v<to>/`, never pushed. `migrate --inventory-local` writes
+`local-map.json` there: every untracked companion file and every machine-local file with its size
+and sha256 (never a value), and the stamp at that moment. `--apply` records it itself, then writes
+`plan.json`, copies each file it rewrites or removes into `preimages/` and logs every step in
+`progress.jsonl`. A transition's `local_moves` (`from`, `to`; a `*` segment matches one segment, a
+`local:` target lands under the machine-local root) say where untracked files go; `data_moves` apply
+to them too. Another machine runs `migrate --inventory-local` before it pulls the migration commit,
+then pulls and runs `migrate --apply --local-only`, which moves each recorded file whose bytes still
+match and reports a changed file, an occupied destination and a file no node owns for the owner to
+move by hand. `migrate --finish` deletes the workspace once every machine has finished.
+
 Cut over with every writer paused (scheduled tasks, resident processes and the nightly companion
 sync), install the new fleet-guards and skill-smith first on every machine that writes, rewrite
 launchers and outside readers to addresses, then resume and confirm the next run wrote to the new

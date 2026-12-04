@@ -4,6 +4,10 @@ All notable changes to this project are documented here (Keep a Changelog style)
 
 ## [Unreleased]
 
+### Added
+
+- `config_cli.py migrate --inventory-local`, `--apply --local-only` and `--finish`: each machine records its untracked and machine-local files (path, size, sha256) in `.git/skill-migrate/`, `--apply` adds `plan.json`, pre-images and a progress log, and transitions may declare `local_moves` for untracked files.
+
 ### Fixed
 
 - `config_cli.py migrate --apply` runs `git check-ignore` on every existing file under a `track: local` secret and refuses when one is not ignored or is staged.
